@@ -14,7 +14,7 @@ from kernel import cli, findings  # noqa: E402
 FIXTURE = REPO_ROOT / "fixtures" / "blink" / "out"
 TRUTH = FIXTURE / "netlist.net"
 PAD_TRUTH = REPO_ROOT / "fixtures" / "blink" / "pad-truth.json"
-MUTANTS = Path("/home/user/WorkBuddy/JLC/verify/mutants")
+MUTANTS = REPO_ROOT / "fixtures" / "mutants"
 
 
 def _run(package: Path, out: Path, mode: str | None = None) -> int:

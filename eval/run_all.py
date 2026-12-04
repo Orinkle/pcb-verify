@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -30,10 +31,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CASES_DIR = REPO_ROOT / "eval" / "cases"
 EVAL_OUT = REPO_ROOT / "out" / "eval"
 
-# 官方 294 器件四层板（仓库外，只读）。仅 --include-official 时作为
-# informational 案例跑：不要求 verdict 全绿，只要求解析完成、出 findings、
-# 耗时 < 60s、峰值内存 < 1GB。
-OFFICIAL_DIR = Path("/home/user/WorkBuddy/JLC/official/rev3-4layer-out")
+# 官方 294 器件四层板（仓库外，只读）。路径由环境变量 PCB_VERIFY_OFFICIAL 给出，
+# 仓库内不写本机绝对路径；未设置时跳过该 informational 案例。仅 --include-official
+# 时跑：不要求 verdict 全绿，只要求解析完成、出 findings、耗时 < 60s、内存 < 1GB。
+_official_env = os.environ.get("PCB_VERIFY_OFFICIAL", "").strip()
+OFFICIAL_DIR: Optional[Path] = Path(_official_env) if _official_env else None
 OFFICIAL_TIME_LIMIT_S = 60.0
 OFFICIAL_MEM_LIMIT_MB = 1024.0
 
@@ -172,7 +174,10 @@ def evaluate_case(case: Dict[str, Any]) -> CaseResult:
 
 def run_official_informational() -> Dict[str, Any]:
     """跑官方 294 器件板；只校验可解析、出 findings、限时、限内存。"""
-    info: Dict[str, Any] = {"available": OFFICIAL_DIR.exists()}
+    info: Dict[str, Any] = {
+        "available": bool(OFFICIAL_DIR and OFFICIAL_DIR.exists()),
+        "hint": "" if OFFICIAL_DIR else "未设置 PCB_VERIFY_OFFICIAL，跳过官方板案例",
+    }
     if not info["available"]:
         return info
 
