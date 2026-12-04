@@ -22,19 +22,30 @@
 
 - 对外口径统一为：**等价性 = L0 单点确定性判定，不可投票、不可否决**；多模型交叉只用于
   `pre_existing` / `attribution` 这类"解释性"字段，且不能改 `code` / `evidence` / 判定结果。
-- 依据：Anthropic 用"多个 agent 并行找 + 另一组投票"，是因为代码 diff 没有确定性真值，
-  投票是降噪手段；我们的连通性/焊盘归属有真值，投票只会把确定性换成概率。
+- 依据：Anthropic 用"多个 agent 并行找 + 另一组投票"，投票过滤的是 CI 等可运行检查之外
+  没有确定性裁判的意图契合、根因、回归判断（降噪手段）；我们的连通性/焊盘归属有网表与
+  几何真值，投票只会把确定性换成概率。
   但 Anthropic 的 "Pre-existing" 标签与"轮次上限 + diff-only + 不重复上报"值得照搬。
 - 落地：`README`、申报材料、`SKILL.md` 统一这套措辞；`agents/` 里写死"不得输出 verdict 字段"。
 
 ### 决策二：铺铜/负片做"可判定子集"，其余显式不支持
 
-- v1 支持：`G36/G37` 区域填充、`%LPD/%LPC` 极性、`%IPNEG` 整层负片、区域内的连接/隔离判定
+- v1 支持：`G36/G37` 区域填充、`%LPD/%LPC` 对象极性、X2 头属性
+  `%TF.FilePolarity,Negative*%` 整层负片、区域内的连接/隔离判定
   （焊盘是否落在铜区内、anti-pad 是否挖开）。
+- 遗留 `%IPNEG*%`：规范 §8.1 已废弃（2013），只告警跳过；命中即交上层报
+  `POUR_GEOMETRY_UNSUPPORTED`，不作为可靠负片输入。整层极性来源以 `.FilePolarity` 头属性为准。
 - v1 不做：孤岛识别、热焊盘几何、铜皮与走线间距、网格填充。
 - 命中不支持特性时**必须报 `POUR_GEOMETRY_UNSUPPORTED` 并阻塞**，禁止静默跳过。
-- 依据：Gerber 规范里区域就是 `G36/G37` 轮廓 + `LPC` 挖孔，解析可行；但孤岛/热 relief 需要
-  布尔几何运算，stdlib 实现成本高、收益低。先把"能不能连通"判对，比"画得像"重要。
+- 依据：Gerber 规范（Rev 2024.05）区域就是 `G36/G37` 轮廓 + `LPC` 挖孔（§4.10 / §4.9.2），
+  解析可行；整层负片现行机制为 X2 `.FilePolarity`（§5.6），`%IPNEG*%` 属废弃命令（§8.1）。
+  孤岛/热 relief 需要布尔几何运算，stdlib 实现成本高、收益低。先把"能不能连通"判对，比"画得像"重要。
+  复核来源：`docs/research/2026-12-04-三项决策复核.md` [S3][S5]。
+
+> **复核修订（2026-12-04）**：依联网复核（备忘 `docs/research/2026-12-04-三项决策复核.md`）：
+> ① 决策二负片口径由 `%IPNEG` 改为 X2 `.FilePolarity,Negative`，遗留 IPNEG 告警并报
+> `POUR_GEOMETRY_UNSUPPORTED`（规范 §8.1 废弃、§5.6 现行，[S3][S5]）；② 决策一依据句改为
+> "意图契合/根因/回归无确定性裁判"的准确表述，判定结论不变；决策三维持，60 s / 1 GB 待 W8 实测。
 
 ### 决策三：294 器件官方板列为 v1 必跑项（只要求跑通与性能达标）
 
@@ -142,7 +153,7 @@ pcb-verify/
 
 | 包 | 内容 | 依赖 | 主要文件 |
 |---|---|---|---|
-| W1 | 模型与解析：`model.py` + `gerber.py` + `drill.py`（含 G36/G37、LPC/IPNEG、G02/03） | 无 | kernel/model.py, gerber.py, drill.py |
+| W1 | 模型与解析：`model.py` + `gerber.py` + `drill.py`（含 G36/G37、LPC/FilePolarity、G02/03；遗留 IPNEG 告警标记） | 无 | kernel/model.py, gerber.py, drill.py |
 | W2 | 几何与连通：`geometry.py` + `connectivity.py`（并查集、跨层、区域铜、dangling） | W1 接口 | kernel/geometry.py, connectivity.py |
 | W3 | 判定与缺陷：`equivalence.py` + `findings.py` + schema 自校验 | W2 | kernel/equivalence.py, findings.py |
 | W4 | 打包与入口：`package.py` + `kernel/cli.py` + `cli/pcb_verify.py` + 退出码 | W3 | kernel/package.py, cli.py；cli/ |
