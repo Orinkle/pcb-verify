@@ -1,0 +1,136 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+J1
+FOOTPRINT
+HDR_2P
+PARTTYPE
+CTRL
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+CTRL
+PCB Layer
+Default
+Name
+CTRL
+Designator
+J1
+Symbol
+HDR_2P_CTRL
+Unique ID
+gge1
+Relevance
+[]
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Description
+
+
+*
+]
+[
+DESIGNATOR
+R1
+FOOTPRINT
+R0603
+PARTTYPE
+RES
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+R1
+Device
+RES
+PCB Layer
+Default
+Symbol
+RES
+Unique ID
+gge2
+Relevance
+[]
+Name
+RES
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Description
+
+
+*
+]
+[
+DESIGNATOR
+D1
+FOOTPRINT
+LED0603
+PARTTYPE
+LED
+DESCRIPTION
+
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Device
+LED
+PCB Layer
+Default
+Name
+LED
+Designator
+D1
+Symbol
+LED
+Unique ID
+gge3
+Relevance
+[]
+Reuse Block
+
+Group ID
+
+Channel ID
+
+Description
+
+
+*
+]
+(
+CTRL 
+J1-1 CTRL-CTRL Passive 
+R1-1 RES-1 Input   
+)
+(
+GND 
+J1-2 CTRL-GND Passive 
+D1-2 LED-K Passive 
+)
+(
+LED_A 
+R1-2 RES-2 Input   
+D1-1 LED-A Passive 
+)
