@@ -1,0 +1,10 @@
+# M4 缺焊盘：删除顶层 J1.1 闪片，pad-truth 仍登记该焊盘。
+# 实测命中 MISSING_PAD @ (1.270,3.810)。
+id: M4_missing_pad
+package: fixtures/mutants/M4_missing_pad
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: not_equivalent
+expect_codes: [MISSING_PAD]
+allowed_extra: [PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]

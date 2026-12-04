@@ -1,0 +1,11 @@
+# M2 真短路：顶层新增一段水平走线，把 R1.1(CTRL) 与 R1.2(LED_A) 两个
+# 不同网络的焊盘连起来，重建结果把两个期望网络并入同一组。
+# 实测命中 SHORT_CIRCUIT @ (1.270,3.810)/(6.849,3.810)。
+id: M2_short
+package: fixtures/mutants/M2_short
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: not_equivalent
+expect_codes: [SHORT_CIRCUIT]
+allowed_extra: [AMBIGUOUS_NET_MAPPING, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]
