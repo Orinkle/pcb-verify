@@ -1,0 +1,29 @@
+# L1/L2 工具白名单（机器可读）。
+#
+# 与 policy/verify-policy.yml 的 agents 段对齐，不另起一套名字。
+# 铁律二：L1/L2 只读，不得修改工程文件；铁律三：不得否决 L0 判定。
+# 本文件是 agents/ 侧的镜像声明，策略真值以 policy/verify-policy.yml 为准。
+
+schema_version: "1.1.2"
+
+# 只读工具：L1/L2 可以调用的全部能力。
+allowed_tools:
+  - read_findings            # 读 L0 / 上一层 findings.json
+  - read_production_files    # 读 Gerber / 钻孔 / 钢网 / 坐标 / 网表等生产文件
+  - read_project_file        # 读 .eprj3 工程内的原理图 / PCB 文件
+  - read_policy              # 读 policy/verify-policy.yml（默认分支那份）
+  - read_verdict             # 只读 L0 产出的 verdict.json，不得改写
+
+# 禁止模型做的事；违反即验收不通过（与 policy.agents.forbidden 对齐）。
+forbidden_actions:
+  - 修改工程文件或生产文件
+  - 否决 L0 的等价性判定
+  - 把 blocker 降级为 nit 或 pre_existing 以规避阻塞
+  - 在没有 rationale 的情况下给 severity 或 pre_existing
+  - 输出或改写 verdict 字段
+  - 读取、写入或回传 API Key
+
+# 收敛纪律（与 policy.convergence 对齐）。
+max_rounds: 3                # 单任务最多 3 轮 L1/L2 迭代，超过即停并交还人
+diff_only_after_round: 1     # 第 2、3 轮只审新增 / 变更 findings
+dedupe_by_fingerprint: true  # 同 fingerprint 合并计数，不重复上报
