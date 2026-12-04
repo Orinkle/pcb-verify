@@ -9,18 +9,17 @@
 
 #嘉立创EDA AI生态热身赛 #嘉立创EDA CLI API AI硬件开发工具生态热身赛
 
-## 当前状态
+## v1 模块状态
 
-立项已提交。仓库处于**契约阶段**——只有架构、schema、策略三份契约文件，
-内核代码尚未整理入库。
-
-| 部分 | 状态 |
-|---|---|
-| 架构与分工铁律 | `docs/architecture.md` |
-| 缺陷记录契约 | `schemas/finding.schema.json` |
-| 核验策略 | `policy/verify-policy.yml` |
-| 确定性内核 | 待整理（技术验证已在工作空间跑通） |
-| 评审层 | 待实现 |
+| 模块 | 路径 | v1 状态 |
+|---|---|---|
+| L0 确定性内核 | `kernel/` | W1–W4 完成：Gerber / 钻孔解析、几何与连通重建、五项等价判定、findings / verdict / manifest 产物、CLI 入口 |
+| 取数 / 用例脚本 | `scripts/` | W6 完成：CLI 探测、生产包导出、用例一条命令入口 |
+| 人类入口薄壳 | `cli/` | `verify` 透传内核、`report` 只读产物出 markdown；不做 L1/L2 归因 |
+| 评审层 L1/L2 | `agents/` | W7 进行中：薄提示 + 只读工具白名单 + 降级校验器 |
+| 模型适配层 | `providers/` | W7 骨架：DeepSeek 优先，可插换厂商 |
+| 案例与回归 | `fixtures/` `eval/` | W5 进行中：合法基线、单点变异体、回归总入口 |
+| 契约与策略 | `schemas/` `policy/` | finding / verdict / run-manifest 契约；阻塞级别、容差、判定开关 |
 
 ## 核心思路
 
@@ -33,10 +32,89 @@
 分工原则：连通性、焊盘归属、网表等价有确定性真值，交给算法；
 模型只负责解释为什么错、怎么改，**不负责是否错**。
 
+## 三条命令验收
+
+> 命令在 bash（WSL / Git Bash）下执行；仓库内不写任何本机绝对路径。
+
+### 1. 基线（合法 blink 工程，期望等价）
+
+```bash
+python3 -m kernel.cli \
+  --package fixtures/blink/out \
+  --truth fixtures/blink/out/netlist.net \
+  --pad-truth fixtures/blink/pad-truth.json \
+  --out /tmp/run-base
+```
+
+期望：`verdict: equivalent`、`exit_code=0`、五项检查全 PASS、`findings: none`。
+
+### 2. 变异体（注入缺陷，按 code 断言）
+
+```bash
+bash scripts/run-case.sh fixtures/mutants/M1_open_circuit
+```
+
+四个变异体目录：`M1_open_circuit`、`M2_short`、`M3_missing_via`、`M4_missing_pad`；
+期望命中 code 分别为 `OPEN_CIRCUIT`、`SHORT_CIRCUIT`、`MISSING_VIA`、`MISSING_PAD`。
+断言按 code 比对，不按「任意 FAIL」比对；全量回归见 `python3 eval/run_all.py`。
+
+### 3. 官方板（294 器件四层板，只要求跑通与性能达标）
+
+官方板工程与产物在仓库外，目录通过环境变量 `PCB_VERIFY_OFFICIAL` 传入，
+仓库与提交中不出现本机路径：
+
+```bash
+: "${PCB_VERIFY_OFFICIAL:?请先设置官方板生产包目录，例如 export PCB_VERIFY_OFFICIAL=/path/to/rev3-4layer-out}"
+
+python3 -m kernel.cli \
+  --package "$PCB_VERIFY_OFFICIAL/gerber" \
+  --truth "$PCB_VERIFY_OFFICIAL/netlist.net" \
+  --pad-truth "$PCB_VERIFY_OFFICIAL/pad-truth.json" \
+  --out /tmp/run-official
+```
+
+期望：解析完成、产出 findings；单板 < 60 s、峰值内存 < 1 GB；**不要求五项全绿**
+（官方参考板 DRC 未清零，历史问题如实留痕）。
+
+## v1 验收表（DoD）
+
+| # | 验收条目 | 对应命令 / 文件 |
+|---|---|---|
+| 1 | 基线五项 PASS + `verdict: equivalent`，退出码 0 | 见「基线」命令；产物 `/tmp/run-base/verdict.json` |
+| 2 | 4 个变异体各命中期望 code（M1 `OPEN_CIRCUIT`、M2 `SHORT_CIRCUIT`、M3 `MISSING_VIA`、M4 `MISSING_PAD`），不按「任意 FAIL」断言 | `python3 eval/run_all.py`；单例 `bash scripts/run-case.sh <case>` |
+| 3 | 所有 finding 通过 `finding.schema.json`；缺 `evidence.coordinates_mm` 视为失败 | `kernel/findings.py` 自校验；`schemas/finding.schema.json` |
+| 4 | 一条命令跑完所有案例并给出通过 / 失败表 | `python3 eval/run_all.py` |
+| 5 | `SKILL.md` 七步流程可跑通 Mode A；`run-case.sh` 一条命令复现 | `SKILL.md`；`scripts/run-case.sh`；`scripts/export-production.sh` |
+| 6 | 把 blocker 改成 nit 的 L1 输出被校验器拒绝并报错 | `agents/` 校验器（W7） |
+| 7 | 294 器件官方板解析完成、出 findings、< 60 s、< 1 GB（不要求全绿） | 见「官方板」命令；耗时 / 内存见 `run-manifest.json` |
+| 8 | 契约变更（新增 schema / policy 字段）各自独立 commit 并写明理由 | `schemas/`、`policy/` 提交记录 |
+| 9 | 每个角色按 devlog 协议追加六栏日志；不 push | `docs/devlog/` |
+
+## 判定口径
+
+- **等价性 = L0 单点确定性判定**，不可投票、不可被模型否决；多模型交叉只用于
+  `pre_existing` / 归因这类解释性字段，不能改 `code` / `evidence` / 判定结果。
+- **负片**：整层极性以 X2 头属性 `%TF.FilePolarity,Negative*%` 为准；遗留
+  `%IPNEG*%`（规范 §8.1 已废弃）只告警跳过，不作为极性来源。
+- **铺铜可判定子集**：G36/G37 区域、LPC 挖孔、头属性连接 / 隔离判定；孤岛、
+  热焊盘 relief、铜皮间距不在 v1 范围，命中即显式报 `POUR_GEOMETRY_UNSUPPORTED`，
+  不静默跳过。
+- **Mode B**（只有生产包 + 网表、缺 pad-truth）：逐焊盘归属降级 `unverified` /
+  `AMBIGUOUS_NET_MAPPING`，只给网络规模 / 分布级结论，不假装等价。
+- 非正交走线检测器保留，policy 默认关闭；G02/G03 圆弧不算斜线。
+
 ## 诚实边界
 
 **核验通过不等于可投产。** 回流路径连续性、铺铜实际填充与孤岛、阻抗、SI/PI、EMC、
 3D 干涉、装配空间、结构禁布仍须人工与客户端复核。
+
+| 本工具能证明 | 本工具不能证明（须人工 / 客户端复核） |
+|---|---|
+| 生产文件与原理图网表等价 | 回流路径连续性、平面分割与回流密度 |
+| 焊盘归属、连通性、跨层连接 | 铺铜实际填充、孤岛、与走线间距 |
+| 贴片旋转角是否偏置 | 真实客户端 DRC（阻抗、差分、生产公差） |
+| 安规爬电距离数值 | 叠层与阻抗、SI/PI、EMC |
+| — | 3D 干涉、装配空间、结构禁布 |
 
 ## License
 
