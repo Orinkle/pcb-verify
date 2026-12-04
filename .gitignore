@@ -14,7 +14,10 @@ venv/
 out/
 export/
 *.eprj3
+# 夹具例外：fixtures 下的 .eprj3 工程与生产包必须入库
 !fixtures/**/*.eprj3
+!fixtures/**/out/
+!fixtures/**/out/**
 
 # 环境
 .env
