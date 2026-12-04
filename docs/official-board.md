@@ -1,6 +1,6 @@
 # 官方 294 器件板（rev3-4layer）取数与导出实测
 
-> 角色：fixture（取数与实测）。日期：2026-12-04（Asia/Shanghai）。只记录本机实测；不改 `kernel/`、`schemas/`、`policy/`、`agents/`、`eval/`，不动 `fixtures/`。生产包与工程文件在仓库外 `/home/user/WorkBuddy/JLC/official/`，未入库。
+> 角色：fixture（取数与实测）。日期：2026-12-04（Asia/Shanghai）。只记录本机实测；不改 `kernel/`、`schemas/`、`policy/`、`agents/`、`eval/`，不动 `fixtures/`。生产包与工程文件在仓库外 `$JLC_WORK/official/`，未入库。
 
 ## 1. 来源
 
@@ -27,7 +27,7 @@ README 板型：32×8 红色 LED 点阵（256 颗 0402 LED），两颗 HT16K33A�
 
 ## 3. CLI 导出生产包
 
-客户端 `lceda-pro 4.1.123.e61f456f`，必须走包装器 `/home/user/WorkBuddy/JLC/tools/lceda-pro/lceda`（直跑二进制会因 `ELECTRON_RUN_AS_NODE` 报错，见知识库 11 号报告）；导出脚本复用 `/home/user/WorkBuddy/JLC/verify/export.js`。
+客户端 `lceda-pro 4.1.123.e61f456f`，必须走包装器 `$JLC_WORK/tools/lceda-pro/lceda`（直跑二进制会因 `ELECTRON_RUN_AS_NODE` 报错，见知识库 11 号报告）；导出脚本复用 `$JLC_WORK/verify/export.js`。
 
 ### 命令原文
 
@@ -101,4 +101,35 @@ $CLI/lceda session close --session <id> --destroy
 
 ## 6. 复现路径
 
-工程与产物均在仓库外 `/home/user/WorkBuddy/JLC/official/`：`upstream/repo/` 为官方工程原样，`rev3-4layer-out/` 为生产包 + `pad-truth.json`，`scripts/` 含 `collect_stats.py` / `run_export.sh` / `process_export.py` / `reconcile.py` / `smoke_parse.py`，`stats.json` / `process-report.json` / `parse-report.json` / `reconcile.json` 为中间统计。复现顺序：`open --headless` → `invoke export.js`（`dir` 带尾斜杠）→ 解包 gerber.zip → `smoke_parse.py` 解析 → `session close --destroy`。本次未 push；大文件（Gerber/工程/截图）不入库。
+工程与产物均在仓库外 `$JLC_WORK/official/`：`upstream/repo/` 为官方工程原样，`rev3-4layer-out/` 为生产包 + `pad-truth.json`，`scripts/` 含 `collect_stats.py` / `run_export.sh` / `process_export.py` / `reconcile.py` / `smoke_parse.py`，`stats.json` / `process-report.json` / `parse-report.json` / `reconcile.json` 为中间统计。复现顺序：`open --headless` → `invoke export.js`（`dir` 带尾斜杠）→ 解包 gerber.zip → `smoke_parse.py` 解析 → `session close --destroy`。本次未 push；大文件（Gerber/工程/截图）不入库。
+
+## 7. W2–W4 复核后的端到端结果（同日追加）
+
+上文 §3–§5 只跑了 W1 解析层；W2–W4 判定与 CLI 就绪后，用同一份生产包跑了端到端核验
+（命令：`python3 -m kernel.cli --package "$JLC_WORK/official/rev3-4layer-out" --truth .../netlist.net --pad-truth .../pad-truth.json --out out/official`）。
+
+| 项 | 结果 | 预算（DoD 7） |
+|---|---|---|
+| verdict | `unsupported`（G85 槽孔未支持，按契约阻塞） | 不要求全绿 |
+| exit_code | 3 | — |
+| checks | 5 项全部产出（非空跑） | — |
+| findings | 17 条 | 要求「出 findings」 |
+| 耗时 | 17.92 s（含解析 + 连通 + 判定 + 三份产物落盘） | < 60 s |
+| 峰值内存 | 52.34 MB | < 1 GB |
+
+按 code 计数：
+
+| code | 条数 | 说明 |
+|---|---|---|
+| `MISSING_VIA` | 8 | 均为「同点多层闪片无钻孔」形态 |
+| `DANGLING_TRACK` | 4 | 单端悬空走线 |
+| `DRILL_HIT_UNMATCHED` | 2 | 钻孔命中处无铜 |
+| `DRILL_FEATURE_UNSUPPORTED` | 1 | `Drill_PTH_Through.DRL:398` G85 槽孔 |
+| `NET_SIZE_DISTRIBUTION_MISMATCH` | 1 | 网络规模分布与真值不符 |
+| `PAD_COUNT_MISMATCH` | 1 | 焊盘总数与真值不符（含无网络焊盘口径差异，待标定） |
+| `OPEN_CIRCUIT` | 0 | 该板未检出断网 |
+
+诚实标注：这 17 条是**结果**，不是**已确认的板子缺陷**。官方板 DRC 本身未清零，
+其中 8 条 `MISSING_VIA` 还需逐条对照 Gerber/DRL 人工复核（属封装叠层正常结构的可能性存在），
+`PAD_COUNT_MISMATCH` 也可能来自 pad-truth 与铜层闪片的口径差。v1 只承诺「跑通、出 findings、
+限时限内存」，缺陷真伪标定列入 v2 的夹具打磨。

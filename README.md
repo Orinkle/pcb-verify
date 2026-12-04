@@ -16,9 +16,9 @@
 | L0 确定性内核 | `kernel/` | W1–W4 完成：Gerber / 钻孔解析、几何与连通重建、五项等价判定、findings / verdict / manifest 产物、CLI 入口 |
 | 取数 / 用例脚本 | `scripts/` | W6 完成：CLI 探测、生产包导出、用例一条命令入口 |
 | 人类入口薄壳 | `cli/` | `verify` 透传内核、`report` 只读产物出 markdown；不做 L1/L2 归因 |
-| 评审层 L1/L2 | `agents/` | W7 进行中：薄提示 + 只读工具白名单 + 降级校验器 |
-| 模型适配层 | `providers/` | W7 骨架：DeepSeek 优先，可插换厂商 |
-| 案例与回归 | `fixtures/` `eval/` | W5 进行中：合法基线、单点变异体、回归总入口 |
+| 评审层 L1/L2 | `agents/` | W7 完成：薄提示 + 只读工具白名单 + 越权校验器（降级 / 改证据 / 输出 verdict 均拒绝） |
+| 模型适配层 | `providers/` | W7 骨架：DeepSeek 优先，可插换厂商；无 Key 走 MockProvider |
+| 案例与回归 | `fixtures/` `eval/` | W5 完成：1 基线 + 4 单点变异体 + `run_all.py` 一条命令出通过表 |
 | 契约与策略 | `schemas/` `policy/` | finding / verdict / run-manifest 契约；阻塞级别、容差、判定开关 |
 
 ## 核心思路
@@ -67,7 +67,7 @@ bash scripts/run-case.sh fixtures/mutants/M1_open_circuit
 : "${PCB_VERIFY_OFFICIAL:?请先设置官方板生产包目录，例如 export PCB_VERIFY_OFFICIAL=/path/to/rev3-4layer-out}"
 
 python3 -m kernel.cli \
-  --package "$PCB_VERIFY_OFFICIAL/gerber" \
+  --package "$PCB_VERIFY_OFFICIAL" \
   --truth "$PCB_VERIFY_OFFICIAL/netlist.net" \
   --pad-truth "$PCB_VERIFY_OFFICIAL/pad-truth.json" \
   --out /tmp/run-official
@@ -108,13 +108,18 @@ python3 -m kernel.cli \
 **核验通过不等于可投产。** 回流路径连续性、铺铜实际填充与孤岛、阻抗、SI/PI、EMC、
 3D 干涉、装配空间、结构禁布仍须人工与客户端复核。
 
-| 本工具能证明 | 本工具不能证明（须人工 / 客户端复核） |
+| 本工具 v1 能证明 | v1 不能证明（须人工 / 客户端复核，或属后续版本） |
 |---|---|
 | 生产文件与原理图网表等价 | 回流路径连续性、平面分割与回流密度 |
 | 焊盘归属、连通性、跨层连接 | 铺铜实际填充、孤岛、与走线间距 |
-| 贴片旋转角是否偏置 | 真实客户端 DRC（阻抗、差分、生产公差） |
-| 安规爬电距离数值 | 叠层与阻抗、SI/PI、EMC |
+| 钻孔/过孔与铜层闪片是否对应 | 真实客户端 DRC（阻抗、差分、生产公差） |
+| 无网络焊盘单列数量（不计入等价性） | 叠层与阻抗、SI/PI、EMC |
+| — | 贴片旋转角偏置、安规爬电距离（v1 未实现，见 `policy.unsupported`） |
 | — | 3D 干涉、装配空间、结构禁布 |
+
+> 注意：架构文档 §5 的能力矩阵是**目标态**；v1 实际只覆盖上表左列，
+> 旋转角与爬电距离等仍在 `policy/verify-policy.yml` 的 `unsupported` 清单里，
+> 命中即显式报未支持，不冒称已证明。
 
 ## License
 
