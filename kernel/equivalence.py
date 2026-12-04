@@ -470,10 +470,14 @@ def check(
                 note="drill lands on only one side; opposite landing flash missing",
             )
 
-    # 跨层对齐端点但无钻孔命中
-    if package is not None:
-        _detect_missing_via_alignment(build, package, snap, drills, findings_list,
-                                       _src_files(), _DETECTOR)
+    # 跨层对齐 / 多层闪片缺孔判定（仅在能解释真实断网或确定丢孔时报）。
+    ref_meta: List[Tuple[PadRef, str, Optional[str]]] = []
+    for g in build.groups:
+        net = _group_net(g.root)
+        for ref in g.pads:
+            ref_meta.append((ref, g.root, net))
+    _detect_missing_via_refs(ref_meta, drills, snap, findings_list,
+                             _src_files(), _DETECTOR)
 
     # ------------------------------------------------------------------
     # 几何异常：非正交走线（开关默认关闭）/ 悬空端点
@@ -533,50 +537,83 @@ def check(
     return result
 
 
-def _detect_missing_via_alignment(
-    build: BuildResult,
-    package: Package,
-    snap: float,
+def _detect_missing_via_refs(
+    ref_meta: List[Tuple[PadRef, str, Optional[str]]],
     drills: List[Tuple[float, float, float]],
+    snap: float,
     findings_list: List[Dict[str, Any]],
     src_files: Sequence[str],
     detector: str,
 ) -> None:
-    """两层走线端点跨层对齐（容差内）但该处无钻孔命中 → MISSING_VIA。"""
-    from kernel import connectivity as conn
+    """缺孔判定（精确口径）。
 
-    layer_endpoints: Dict[str, List[Tuple[float, float]]] = {}
-    for layer in package.layers.values():
-        if not conn.is_copper_layer(layer):
+    形态一：两个跨层对齐（容差内）的焊盘 / 闪片，期望网络相同、却落在不同
+    重建组——即该网络已被拆开，断点就在这颗缺失的孔上，才报 `MISSING_VIA`。
+    网络仍连通（另有路径 / 铺铜连通）的对齐不报，那是正常的多层替代路径。
+
+    形态二：同一坐标在 ≥2 个铜层都有闪片、却无任何钻孔命中，几乎必然是
+    导出丢孔，直接报 `MISSING_VIA`。
+
+    同一坐标只报一条，按坐标 + 层对去重。
+    """
+    reported_pairs: Set[Tuple] = set()
+    reported_coords: Set[Tuple[float, float]] = set()
+
+    def _at_drill(x: float, y: float) -> bool:
+        return any(math.hypot(x - dx, y - dy) <= snap for dx, dy, _ in drills)
+
+    # 形态一：同网跨层、分属不同组。
+    for i in range(len(ref_meta)):
+        ra, roota, neta = ref_meta[i]
+        for j in range(i + 1, len(ref_meta)):
+            rb, rootb, netb = ref_meta[j]
+            if ra.layer == rb.layer:
+                continue
+            if math.hypot(ra.x - rb.x, ra.y - rb.y) > snap:
+                continue
+            if _at_drill(ra.x, ra.y):
+                continue
+            if not (neta and netb and neta == netb and roota != rootb):
+                continue
+            key = (round(ra.x, 3), round(ra.y, 3),
+                   tuple(sorted((ra.layer, rb.layer))))
+            if key in reported_pairs:
+                continue
+            reported_pairs.add(key)
+            reported_coords.add((round(ra.x, 3), round(ra.y, 3)))
+            findings_list.append(findings.make_finding(
+                code="MISSING_VIA",
+                detector=detector,
+                layer="multi",
+                source_files=list(src_files),
+                coordinates=[
+                    {"x": ra.x, "y": ra.y, "role": "pad"},
+                    {"x": rb.x, "y": rb.y, "role": "pad"},
+                ],
+                nets=[neta],
+                note=("cross-layer aligned pads of the same net sit in different "
+                      "rebuilt groups; drill missing at the break point"),
+            ))
+
+    # 形态二：多层闪片堆叠但无钻孔命中。
+    by_coord: Dict[Tuple[float, float], List[PadRef]] = {}
+    for ref, _root, _net in ref_meta:
+        by_coord.setdefault((round(ref.x, 3), round(ref.y, 3)), []).append(ref)
+    for (x, y), refs in by_coord.items():
+        layers = {r.layer for r in refs}
+        if len(layers) < 2 or _at_drill(x, y):
             continue
-        pts: List[Tuple[float, float]] = []
-        for track in layer.tracks:
-            pts.append(track.start)
-            pts.append(track.end)
-        layer_endpoints[layer.name] = pts
-
-    names = list(layer_endpoints)
-    for i in range(len(names)):
-        for j in range(i + 1, len(names)):
-            for x1, y1 in layer_endpoints[names[i]]:
-                for x2, y2 in layer_endpoints[names[j]]:
-                    if math.hypot(x1 - x2, y1 - y2) <= snap:
-                        has_drill = any(
-                            math.hypot(x1 - dx, y1 - dy) <= snap
-                            for dx, dy, _ in drills
-                        )
-                        if not has_drill:
-                            findings_list.append(findings.make_finding(
-                                code="MISSING_VIA",
-                                detector=detector,
-                                layer="multi",
-                                source_files=list(src_files),
-                                coordinates=[
-                                    {"x": x1, "y": y1, "role": "track_end"},
-                                    {"x": x2, "y": y2, "role": "track_end"},
-                                ],
-                                note=f"aligned endpoints between {names[i]} and {names[j]} without drill hit",
-                            ))
+        if (x, y) in reported_coords:
+            continue
+        reported_coords.add((x, y))
+        findings_list.append(findings.make_finding(
+            code="MISSING_VIA",
+            detector=detector,
+            layer="multi",
+            source_files=list(src_files),
+            coordinates=[{"x": x, "y": y, "role": "pad"}],
+            note="copper flash on multiple layers without any drill hit",
+        ))
 
 
 def _detect_non_orthogonal(

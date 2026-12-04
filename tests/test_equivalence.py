@@ -46,6 +46,10 @@ def _ref(x: float, y: float, idx: int) -> PadRef:
     return PadRef(layer="TopLayer", x=x, y=y, aperture_code=10, pad_index=idx)
 
 
+def _ref_at(x: float, y: float, idx: int, layer: str) -> PadRef:
+    return PadRef(layer=layer, x=x, y=y, aperture_code=10, pad_index=idx)
+
+
 def _build(groups) -> BuildResult:
     net_groups = [NetGroup(root=f"G{i}", pads=refs) for i, refs in enumerate(groups)]
     result = BuildResult(groups=net_groups, pad_assignment={}, stats={})
@@ -123,6 +127,39 @@ class TestDefectDetection(unittest.TestCase):
         }]
         result = equivalence.check(build, _truth(), VIEW)
         self.assertIn("MISSING_VIA", _codes(result))
+
+    def _via_findings(self, ref_meta):
+        findings: list = []
+        equivalence._detect_missing_via_refs(
+            ref_meta, [], 0.02, findings, ["n/a"], "kernel.equivalence")
+        return findings
+
+    def test_missing_via_same_net_split_groups(self) -> None:
+        # 同网两点跨层对齐、却分属不同重建组：断点就在缺孔上 → 报。
+        ref_meta = [
+            (_ref_at(3.81, 3.81, 4, "TopLayer"), "G1", "GND"),
+            (_ref_at(3.81, 3.82, 5, "BottomLayer"), "G2", "GND"),
+        ]
+        codes = {f["code"] for f in self._via_findings(ref_meta)}
+        self.assertIn("MISSING_VIA", codes)
+
+    def test_aligned_same_group_no_missing_via(self) -> None:
+        # 跨层对齐但同网仍在同一组（另有路径连通）→ 不报缺孔。
+        ref_meta = [
+            (_ref_at(3.81, 3.81, 4, "TopLayer"), "G1", "GND"),
+            (_ref_at(3.81, 3.82, 5, "BottomLayer"), "G1", "GND"),
+        ]
+        codes = {f["code"] for f in self._via_findings(ref_meta)}
+        self.assertNotIn("MISSING_VIA", codes)
+
+    def test_flash_stack_without_drill_reported(self) -> None:
+        # 同一坐标 ≥2 层闪片、无钻孔命中：导出丢孔形态 → 报。
+        ref_meta = [
+            (_ref_at(3.81, 3.81, 4, "TopLayer"), "G1", None),
+            (_ref_at(3.81, 3.81, 5, "BottomLayer"), "G2", None),
+        ]
+        codes = {f["code"] for f in self._via_findings(ref_meta)}
+        self.assertIn("MISSING_VIA", codes)
 
     def test_drill_hit_unmatched(self) -> None:
         build = _build([
