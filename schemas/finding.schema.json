@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Orinkle/pcb-verify/schemas/finding.schema.json",
+  "title": "Finding",
+  "description": "单条缺陷记录。L0 确定性内核产出，L1/L2 只允许在 attribution / severity / suggested_fix / pre_existing / rationale 字段上追加，不得修改 code / evidence / detector / fingerprint。",
+  "type": "object",
+  "required": ["schema_version", "finding_id", "fingerprint", "code", "detector", "layer", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "description": "契约版本。破坏性变更必须递增主版本号。"
+    },
+    "finding_id": {
+      "type": "string",
+      "pattern": "^F[0-9]{6}$",
+      "description": "本次运行内唯一序号，格式 F000001。"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$",
+      "description": "稳定指纹，用于跨轮次去重。由 code + 归一化证据坐标 + 层 哈希得到，与 finding_id 无关。同一物理缺陷在多次运行中必须得到相同指纹。"
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "OPEN_CIRCUIT",
+        "SHORT_CIRCUIT",
+        "MISSING_VIA",
+        "MISSING_PAD",
+        "PAD_COUNT_MISMATCH",
+        "MULTI_PIN_NET_COUNT_MISMATCH",
+        "NET_SIZE_DISTRIBUTION_MISMATCH",
+        "AMBIGUOUS_NET_MAPPING",
+        "PAD_NET_ASSIGNMENT_MISMATCH",
+        "NON_ORTHOGONAL_TRACK",
+        "DANGLING_TRACK",
+        "UNRESOLVED_APERTURE",
+        "DRILL_HIT_UNMATCHED",
+        "POUR_GEOMETRY_UNSUPPORTED",
+        "INTERNAL_ERROR"
+      ],
+      "description": "缺陷错误码。新增错误码属于契约变更。INTERNAL_ERROR 表示内核自身异常，必须阻塞。"
+    },
+    "detector": {
+      "type": "string",
+      "description": "产出方标识，例如 kernel.equivalence / kernel.connectivity / kernel.gerber。用于定位与验收追溯。"
+    },
+    "layer": {
+      "type": "string",
+      "description": "涉及的物理层，例如 TopLayer / BottomLayer / multi / drill / n/a。"
+    },
+    "evidence": {
+      "type": "object",
+      "description": "可复核证据。必须包含足以让第三方独立重算的坐标与标识，不允许只写文字描述。",
+      "required": ["source_files"],
+      "additionalProperties": false,
+      "properties": {
+        "source_files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "证据所在的生产文件，如 Gerber_TopLayer.GTL。相对生产包根目录。"
+        },
+        "coordinates_mm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["x", "y"],
+            "additionalProperties": false,
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "role": { "type": "string", "description": "该点的角色，如 pad / via / track_end / track_elbow / drill_hit" }
+            }
+          },
+          "description": "证据坐标，单位毫米，Gerber 原生单位。不允许单位混用。"
+        },
+        "pads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["designator", "pin", "net_expected"],
+            "additionalProperties": false,
+            "properties": {
+              "designator": { "type": "string", "description": "器件位号，如 J1 / R1" },
+              "pin": { "type": "string", "description": "引脚号，如 1 / 2" },
+              "net_expected": { "type": "string", "description": "原理图网表给出的网络名" },
+              "net_rebuilt": { "type": ["string", "null"], "description": "从生产文件重建出的网络标识；无法确定时为 null" }
+            }
+          },
+          "description": "涉及的焊盘。逐焊盘判定类错误必须填满。"
+        },
+        "nets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "涉及的网络名。"
+        },
+        "counts": {
+          "type": "object",
+          "description": "计数类证据，如 expected / rebuilt 配对。",
+          "additionalProperties": { "type": ["number", "string", "array", "null"] }
+        },
+        "note": {
+          "type": "string",
+          "description": "补充说明。不得替代上面任何结构化字段。"
+        }
+      }
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["blocker", "important", "nit", "pre_existing"],
+      "description": "严重度。L0 写入的是下限（见 policy 的 severity_floor），L1 只能升不能降。pre_existing 表示历史工程自带问题，不计入本次改版引入。"
+    },
+    "pre_existing": {
+      "type": "boolean",
+      "description": "是否为历史工程自带问题。由 L1 判定，需在 rationale 里给出依据。"
+    },
+    "attribution": {
+      "type": "string",
+      "description": "归因解释：由 L1/L2 填写，说明为什么会出这个问题（生成漏走线 / 导出丢 via / 设计本身如此）。L0 不填。"
+    },
+    "rationale": {
+      "type": "string",
+      "description": "定级与 pre_existing 判定的依据。模型给出的结论必须写清依据，不允许只给标签。"
+    },
+    "suggested_fix": {
+      "type": "string",
+      "description": "修法建议：由 L2 填写，指明该改哪张图哪个位置。只给建议，不代改文件。"
+    },
+    "llm": {
+      "type": "object",
+      "description": "填写本条 severity / attribution / suggested_fix 的模型信息，用于多厂商横向实测追溯。L0 产出的 finding 此字段为 null。",
+      "required": ["provider", "model", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string" },
+        "model": { "type": "string", "description": "必须含版本，如 deepseek-chat-2026-11。裸模型名不满足可复现要求。" },
+        "role": { "type": "string", "enum": ["ranker", "attributor", "fixer"] },
+        "round": { "type": "integer", "minimum": 1, "maximum": 3, "description": "第几轮填写。超过 3 违反收敛纪律。" }
+      }
+    }
+  }
+}

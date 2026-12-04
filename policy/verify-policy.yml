@@ -1,0 +1,130 @@
+# 核验策略
+#
+# 铁律：本文件从默认分支读取。被审工程分支里对它的修改不作用于本次核验。
+# 改动本文件属于契约变更，必须单独成 commit。
+
+schema_version: "1.0.0"
+
+# ---------------------------------------------------------------------------
+# 模式
+# ---------------------------------------------------------------------------
+# observe：只报告不阻塞。用于上线初期暴露误判，积累数据后再切 enforce。
+# enforce ：blocker 级 finding 存在时拒绝给出 PASS，CLI 以非零退出码返回。
+mode: observe
+
+# ---------------------------------------------------------------------------
+# 阻塞级别
+# ---------------------------------------------------------------------------
+# L0 给出的 severity 是下限，L1 只能升不能降。
+severity_floor:
+  # 等价性判定失败 —— 无条件阻塞，不存在"低风险自动通过"档。
+  # 理由：PCB 改错的代价是打样费 + 交期，不是 typo。
+  - codes:
+      - OPEN_CIRCUIT
+      - SHORT_CIRCUIT
+      - MISSING_VIA
+      - MISSING_PAD
+      - PAD_COUNT_MISMATCH
+      - MULTI_PIN_NET_COUNT_MISMATCH
+      - NET_SIZE_DISTRIBUTION_MISMATCH
+      - AMBIGUOUS_NET_MAPPING
+      - PAD_NET_ASSIGNMENT_MISMATCH
+      - INTERNAL_ERROR
+    floor: blocker
+
+  # 几何异常 —— 走线不该出现斜线，PCB 铜走线只能水平或垂直。
+  - codes:
+      - NON_ORTHOGONAL_TRACK
+      - DANGLING_TRACK
+    floor: important
+
+  # 解析层问题 —— 解析不出来就谈不上核验，必须阻塞。
+  - codes:
+      - UNRESOLVED_APERTURE
+      - DRILL_HIT_UNMATCHED
+      - POUR_GEOMETRY_UNSUPPORTED
+    floor: blocker
+
+# ---------------------------------------------------------------------------
+# 几何容差（单位：毫米）
+# ---------------------------------------------------------------------------
+tolerance:
+  # 端点与焊盘/过孔的吸附距离。Gerber 5 位小数截断误差 0.001mm，0.02mm 留足余量。
+  endpoint_snap: 0.02
+
+  # 走线与走线相接判定容差。
+  track_join: 0.02
+
+  # 走线中途压焊盘的判定容差。
+  track_over_pad: 0.02
+
+  # 非正交判定：dx 与 dy 同时超过此值即判为斜线。
+  non_orthogonal: 0.001
+
+  # 坐标还原误差上限（验收项：坐标还原误差 < 0.02 mm）。
+  coordinate_restore_max: 0.02
+
+# ---------------------------------------------------------------------------
+# 等价性判定
+# ---------------------------------------------------------------------------
+equivalence:
+  # 五项全过才算等价。任一项失败即产生 blocker。
+  checks:
+    - pad_count
+    - multi_pin_net_count
+    - net_size_distribution
+    - net_name_unique_mapping
+    - pad_net_assignment
+
+  # 重建组到网络名的唯一映射：若存在多解，判 AMBIGUOUS_NET_MAPPING。
+  # 不允许靠"猜一个最像的"蒙混过关。
+  require_unique_mapping: true
+
+# ---------------------------------------------------------------------------
+# 收敛纪律（针对 agent 互改无限循环）
+# ---------------------------------------------------------------------------
+convergence:
+  # 单任务最多 3 轮 L1/L2 迭代，超过即停并要求人重新给方案。
+  max_rounds: 3
+
+  # 第 2、3 轮只审新增/变更的 findings，不重审已定级项。
+  diff_only_after_round: 1
+
+  # 指纹相同的 finding 合并计数，不重复上报。
+  dedupe_by_fingerprint: true
+
+# ---------------------------------------------------------------------------
+# L1/L2 约束
+# ---------------------------------------------------------------------------
+agents:
+  # 工具白名单：只有读操作。改文件的能力一律不给。
+  allowed_tools:
+    - read_findings
+    - read_production_files
+    - read_project_file
+    - read_policy
+
+  # 禁止模型做的事。违反即验收不通过。
+  forbidden:
+    - 修改工程文件或生产文件
+    - 否决 L0 的等价性判定
+    - 把 blocker 降级为 nit 或 pre_existing 以规避阻塞
+    - 在没有 rationale 的情况下给 severity 或 pre_existing
+
+# ---------------------------------------------------------------------------
+# 未覆盖项声明
+# ---------------------------------------------------------------------------
+# 以下项目当前未实现或未验证。命中即报 POUR_GEOMETRY_UNSUPPORTED 之类，
+# 不允许静默跳过。
+unsupported:
+  - 铺铜（POUR）实际填充与孤岛
+  - 负片
+  - 异形焊盘（polygon aperture）
+  - 盲埋孔 / 盘中孔
+  - 贴片旋转角偏置
+  - 安规爬电距离
+  - 钢网与焊盘匹配性
+  - Gerber X2 / RS-274D 变体
+
+# 核验通过不等于可投产。回流路径、铺铜填充、阻抗、SI/PI、EMC、3D 干涉、
+# 装配空间、结构禁布仍须人工与客户端复核。
