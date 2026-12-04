@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Orinkle/pcb-verify/schemas/verdict.schema.json",
+  "title": "Verdict",
+  "description": "一次核验的判定结果。由 L0 确定性内核产出，L1/L2 只读。verdict 取值规则：五项检查全部 pass -> equivalent；任一 fail -> not_equivalent；输入不足或内部错误导致无法判定 -> blocked；命中未实现特性 -> unsupported。observe 模式下 verdict 照实写，是否阻塞只由 exit_code 表达。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "verdict",
+    "mode",
+    "policy_version",
+    "checks",
+    "findings",
+    "blockers",
+    "exit_code"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["equivalent", "not_equivalent", "blocked", "unsupported"],
+      "description": "等价性判定。不可由 L1/L2 投票或否决。"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["observe", "enforce"],
+      "description": "来自 policy.mode。observe 只报告不阻塞；enforce 下存在 blocker 时 exit_code=2。"
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "policy_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "实际生效的 policy 文件哈希，用于证明策略与被审对象分离。"
+    },
+    "input_mode": {
+      "type": "string",
+      "enum": ["A", "B"],
+      "description": "A=有 .eprj3 与焊盘级真值，判定最可靠；B=只有生产包+网表，逐焊盘归属降级为 unverified。"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "pad_count",
+              "multi_pin_net_count",
+              "net_size_distribution",
+              "net_name_unique_mapping",
+              "pad_net_assignment"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pass", "fail", "unverified", "skipped"]
+          },
+          "expected": { "type": ["number", "null"] },
+          "rebuilt": { "type": ["number", "null"] },
+          "detail": { "type": "string" },
+          "finding_ids": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^F[0-9]{6}$" }
+          }
+        }
+      },
+      "description": "正常核验必须包含 policy.equivalence.checks 列出的五项且顺序一致；blocked / unsupported 时允许为空或部分。status=unverified 表示缺真值，不等同于 pass。"
+    },
+    "findings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "by_severity", "by_code"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["blocker", "important", "nit", "pre_existing"],
+          "properties": {
+            "blocker": { "type": "integer", "minimum": 0 },
+            "important": { "type": "integer", "minimum": 0 },
+            "nit": { "type": "integer", "minimum": 0 },
+            "pre_existing": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "by_code": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "no_net": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pads_excluded": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "无网络焊盘（机械孔/测试点/安装孔）数量。按 policy.equivalence.no_net 单列，不计入五项判定。"
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "blockers": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "severity=blocker 的 finding 数。"
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [0, 2, 3],
+      "description": "0=通过或 observe 下有发现；2=enforce 下存在 blocker；3=blocked / unsupported / 内部错误。"
+    },
+    "unsupported": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "命中的未实现特性，逐条列出；非空时 verdict 必须为 unsupported。"
+    },
+    "generated_at": { "type": "string" },
+    "duration_ms": { "type": "number", "minimum": 0 },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    }
+  }
+}
