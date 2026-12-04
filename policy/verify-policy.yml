@@ -3,7 +3,7 @@
 # 铁律：本文件从默认分支读取。被审工程分支里对它的修改不作用于本次核验。
 # 改动本文件属于契约变更，必须单独成 commit。
 
-schema_version: "1.1.0"
+schema_version: "1.1.1"
 
 # ---------------------------------------------------------------------------
 # 模式
@@ -138,13 +138,15 @@ agents:
 unsupported:
   # 注意：%IPNEG 整层负片已列入 v1 可判定子集，不再出现在本清单。只有
   # 「负片之内的孤岛/热焊盘几何」仍不支持。
+  # 另：残留 %IPNEG（Ucamco spec Rev 2024.05 §8.1 已废弃）不作为极性来源，
+  # 解析层命中时记 warning 并标记该层，上层报 POUR_GEOMETRY_UNSUPPORTED 阻塞。
   - 铺铜孤岛识别（isolated island）与热焊盘 relief 几何
   - 异形焊盘（polygon aperture 宏）
   - 盲埋孔 / 盘中孔
   - 贴片旋转角偏置
   - 安规爬电距离
   - 钢网与焊盘匹配性
-  - Gerber X2 属性语义（仅安全跳过，不解释）
+  - Gerber X2 属性语义（仅读取 FileFunction / FilePolarity 两个头属性，其余安全跳过不解释）
   - RS-274D 变体
 
 # 核验通过不等于可投产。回流路径、铺铜填充、阻抗、SI/PI、EMC、3D 干涉、
