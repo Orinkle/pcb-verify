@@ -35,11 +35,19 @@ import os
 import re
 import secrets
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 SCHEMA_VERSION = "1.0.0"
+
+
+class SanitizeError(ValueError):
+    """盲包输入校验失败：源目录不可用 / 引用文件缺失 / 清单为空。
+
+    CLI 捕获后非 0 退出，且不写出 package 与 key。
+    """
 
 _GERBER_EXTS = {
     ".gtl", ".gbl", ".gto", ".gbo", ".gts", ".gbs", ".gtp", ".gbp",
@@ -295,11 +303,15 @@ def build_blind(
     pad_truth_src: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """生成盲包 + 盲键 + assisted 对照目录，返回盲键 dict。"""
-    case_id = make_case_id(seed, source)
-    pkg_dir = out / "package"
-    assisted_dir = out / "assisted"
-    pkg_dir.mkdir(parents=True, exist_ok=True)
-    assisted_dir.mkdir(parents=True, exist_ok=True)
+    if not source.exists():
+        raise SanitizeError(f"--source 目录不存在: {source}")
+    if not source.is_dir():
+        raise SanitizeError(f"--source 不是目录: {source}")
+    if expect_dir is not None and not expect_dir.is_dir():
+        raise SanitizeError(
+            f"--expect 参考运行目录不存在或不是目录: {expect_dir}")
+    if pad_truth_src is not None and not pad_truth_src.is_file():
+        raise SanitizeError(f"--pad-truth 文件不存在: {pad_truth_src}")
 
     entries: List[Tuple[str, Path, Path]] = []
     for root, _dirs, files in os.walk(source):
@@ -308,6 +320,17 @@ def build_blind(
             rel = full.relative_to(source)
             entries.append((classify_file(name), rel, full))
     entries.sort(key=lambda e: str(e[1]))
+
+    recognizable = [e for e in entries if e[0] in ("gerber", "drill")]
+    if not recognizable:
+        raise SanitizeError(
+            f"源目录未发现可识别的 Gerber/钻孔层文件: {source}")
+
+    case_id = make_case_id(seed, source)
+    pkg_dir = out / "package"
+    assisted_dir = out / "assisted"
+    pkg_dir.mkdir(parents=True, exist_ok=True)
+    assisted_dir.mkdir(parents=True, exist_ok=True)
 
     manifest_files: List[Dict[str, Any]] = []
     gerber_n = 0
@@ -383,6 +406,12 @@ def build_blind(
         pad_truth_included = True
     elif not keep_pad_truth and pad_truth_src:
         withheld.append("pad-truth.json")
+
+    if not manifest_files:
+        # 双保险：清单为空时回滚已写目录，不留下半成品 package / key。
+        shutil.rmtree(pkg_dir, ignore_errors=True)
+        shutil.rmtree(assisted_dir, ignore_errors=True)
+        raise SanitizeError("盲包文件清单为空，未生成盲包")
 
     manifest = {
         "case_id": case_id,
@@ -490,18 +519,22 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parse_args(argv)
-    key = build_blind(
-        Path(args.source), Path(args.out),
-        seed=args.seed, clean=args.clean,
-        expect_dir=Path(args.expect) if args.expect else None,
-        verdict=args.verdict, source_label=args.source_label,
-        license_=args.license, keep_netlist=args.keep_netlist,
-        keep_pad_truth=args.keep_pad_truth, notes=args.notes,
-        created_at=args.created_at,
-        extra_codes=[_parse_code_entry(c) for c in args.expect_code],
-        expected_exit_code=args.expected_exit_code,
-        pad_truth_src=Path(args.pad_truth) if args.pad_truth else None,
-    )
+    try:
+        key = build_blind(
+            Path(args.source), Path(args.out),
+            seed=args.seed, clean=args.clean,
+            expect_dir=Path(args.expect) if args.expect else None,
+            verdict=args.verdict, source_label=args.source_label,
+            license_=args.license, keep_netlist=args.keep_netlist,
+            keep_pad_truth=args.keep_pad_truth, notes=args.notes,
+            created_at=args.created_at,
+            extra_codes=[_parse_code_entry(c) for c in args.expect_code],
+            expected_exit_code=args.expected_exit_code,
+            pad_truth_src=Path(args.pad_truth) if args.pad_truth else None,
+        )
+    except SanitizeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(f"case_id={key['case_id']}")
     print(f"package={Path(args.out) / 'package'}")
     print(f"key={Path(args.out) / 'key.json'}")

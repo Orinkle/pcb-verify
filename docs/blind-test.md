@@ -135,6 +135,9 @@ case=... verdict=... codes=hit/total pos_ok=n/total fp=n exit=.. time=..s
   CreationDate / ProjectId 等）剥除；层名映射只经 `%TF.FileFunction` 与
   manifest 表达中性角色；
 - assisted 版保留源文件名与 `%TO`，仅内部对照，**不进盲包**、不交被测方。
+- 输入校验（护栏）：源目录不存在 / 不是目录、目录内无任何可识别 Gerber 或钻孔
+  层文件、`--expect` 目录或 `--pad-truth` 文件缺失时，sanitize 非 0 退出
+  （退出码 2），不写 package 与 key；组装后清单为空的半成品目录会被回滚。
 
 ## 6. 已知限制（待 T4 / 主线处理）
 

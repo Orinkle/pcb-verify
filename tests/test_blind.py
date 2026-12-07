@@ -217,6 +217,43 @@ class TestSanitize(unittest.TestCase):
             text = (out / "package" / entry["disk_name"]).read_text(encoding="utf-8")
             self.assertIn("%TF.FileFunction,Gerber,Unspecified*%", text)
 
+    def test_empty_source_refuses_and_writes_nothing(self) -> None:
+        # 空源目录（或只有文档 / netlist，无可识别层文件）：直接报错，
+        # 不落 package / key；CLI 同样非 0 退出。
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            src = tmp / "empty"
+            src.mkdir()
+            (src / "README.md").write_text("# 说明\n", encoding="utf-8")
+            (src / "netlist.net").write_text(_NETLIST, encoding="utf-8")
+            out = tmp / "blind"
+
+            with self.assertRaises(sanitize.SanitizeError):
+                sanitize.build_blind(src, out, seed="e1", clean=True)
+            self.assertFalse(out.exists())
+
+            rc = sanitize.main(["--source", str(src), "--out", str(out),
+                                "--seed", "e1", "--clean"])
+            self.assertEqual(rc, 2)
+            self.assertFalse(out.exists())
+
+    def test_missing_referenced_files_refuse(self) -> None:
+        # --pad-truth / --expect 指向缺失文件或目录时同样报错，不写产物。
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            src = _make_source(tmp)
+            out = tmp / "blind"
+
+            with self.assertRaises(sanitize.SanitizeError):
+                sanitize.build_blind(src, out, seed="m1", clean=True,
+                                     pad_truth_src=tmp / "missing.json")
+            self.assertFalse(out.exists())
+
+            with self.assertRaises(sanitize.SanitizeError):
+                sanitize.build_blind(src, out, seed="m2", clean=True,
+                                     expect_dir=tmp / "missing-run")
+            self.assertFalse(out.exists())
+
     def test_idempotent_same_seed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
