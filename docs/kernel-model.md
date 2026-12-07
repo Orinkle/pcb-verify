@@ -300,3 +300,14 @@ W1 不做布尔几何运算。
   `Package.metadata`（`npth_drills` / `npth_files`），CLI 同步进 manifest
   notes，不静默丢。
 - 弧形槽 / 铣槽仍不支持，口径同 §5.4。
+
+
+## 9. 2026-12-07 变更：中性 manifest 包发现（T3 盲测隔离）
+
+- 包根存在 ``manifest.json`` 时，``discover()`` 按 ``files[].role``（兼容
+  ``kind``；磁盘名取 ``disk_name``、回退 ``name``）分组铜层 / 钻孔 / 网表 /
+  pad-truth；文件名不参与判断。层身份仍以 ``%TF.FileFunction`` 为准。
+- 无 manifest 时保持既有 ``Gerber_`` / ``Drill_`` 前缀与文件名回退逻辑，
+  行为不变。
+- manifest 引用缺失文件抛 :class:`PackageLoadError`（不静默跳过）；未知
+  role 记入跳过清单，随 manifest notes 留痕。

@@ -1,5 +1,8 @@
 """W4 package 自测：单位换算三套、Protel2 网表、pad-truth、文件发现。"""
 
+import json
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +76,57 @@ class TestNpthMetadata(unittest.TestCase):
             npth = [v for v in pkg.drills if not v.plated]
             self.assertEqual(len(plated), 1)
             self.assertEqual(len(npth), 2)
+
+
+class TestManifestDiscovery(unittest.TestCase):
+    def _neutral_package(self, tmp: str, missing: bool = False) -> Path:
+        d = Path(tmp)
+        gerber_src = FIXTURE / "gerber" / "Gerber_TopLayer.GTL"
+        body = gerber_src.read_text(encoding="utf-8")
+        # 中性名回退不到文件名；层身份以 %TF.FileFunction 头属性为准。
+        body = body.replace(
+            "%MOMM*%", "%MOMM*%\n%TF.FileFunction,Copper,L1,Top*%")
+        (d / "L01.gbr").write_text(body, encoding="utf-8")
+        shutil.copyfile(FIXTURE / "gerber" / "Drill_PTH_Through.DRL", d / "D01.drl")
+        shutil.copyfile(FIXTURE / "netlist.net", d / "netlist.net")
+        shutil.copyfile(PAD_TRUTH, d / "pad-truth.json")
+        files = [
+            {"name": "L01.gbr", "role": "copper",
+             "file_function": "Copper,L1,Top"},
+            {"name": "D01.drl", "role": "drill"},
+            {"name": "netlist.net", "role": "netlist"},
+            {"name": "pad-truth.json", "role": "pad_truth"},
+        ]
+        if missing:
+            files.append({"name": "Nope.gbr", "role": "copper"})
+        (d / "manifest.json").write_text(
+            json.dumps({"files": files}), encoding="utf-8")
+        return d
+
+    def test_discover_routes_by_role_neutral_names(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self._neutral_package(tmp)
+            groups = package.discover(str(d))
+            self.assertEqual([Path(p).name for p in groups["gerber"]], ["L01.gbr"])
+            self.assertEqual([Path(p).name for p in groups["drill"]], ["D01.drl"])
+            self.assertEqual(
+                [Path(p).name for p in groups["netlist"]], ["netlist.net"])
+            self.assertEqual(
+                [Path(p).name for p in groups["pad_truth"]], ["pad-truth.json"])
+
+    def test_load_package_neutral_names_parses_pads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self._neutral_package(tmp)
+            pkg = package.load_package(str(d))
+            self.assertGreaterEqual(len(pkg.layers), 1)
+            pads = sum(len(layer.pads) for layer in pkg.layers.values())
+            self.assertGreater(pads, 0)
+
+    def test_manifest_missing_file_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self._neutral_package(tmp, missing=True)
+            with self.assertRaises(package.PackageLoadError):
+                package.discover(str(d))
 
 
 class TestCopperClassification(unittest.TestCase):

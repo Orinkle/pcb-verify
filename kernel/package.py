@@ -2,6 +2,9 @@
 
 - 扫描生产包目录（可含子目录）：``Gerber_*.G*`` 铜层 / 阻焊 / 丝印等文件、
   ``Drill_*.DRL`` 钻孔文件；可选 pnp / bom / 网表 / pad-truth。
+- 若包根目录存在 ``manifest.json``，则按其 ``files[].role`` 决定文件用途
+  （``copper`` / ``drill`` / ``netlist`` / ``pad_truth`` / ``other``），
+  文件名不再参与判断；层身份仍以 ``%TF.FileFunction`` 为准。
 - 三套单位换算集中在 :func:`to_mm`：``mm`` / ``mil`` / ``inch`` /
   ``0.01 inch``。解析层之上不再做单位换算。
 - Protel2 网表解析、pad-truth JSON 加载；Mode A / B 判定。
@@ -39,6 +42,18 @@ _UNIT_FACTORS = {
 GERBER_PREFIX = "Gerber_"
 DRILL_PREFIX = "Drill_"
 DRILL_SUFFIX = ".DRL"
+
+_MANIFEST_NAME = "manifest.json"
+# manifest role -> discover 分组；manifest 只区分铜层 / 钻孔 / 网表 / 真值，
+# 铜层内部身份（Top/Bottom/Inner）仍由 %TF.FileFunction 判定。
+_ROLE_TO_GROUP = {
+    "copper": "gerber",
+    "gerber": "gerber",
+    "drill": "drill",
+    "netlist": "netlist",
+    "pad_truth": "pad_truth",
+    "other": "other",
+}
 
 _PIN_RE = re.compile(r"^([A-Za-z_][\w]*)-(\w+)\s")
 _RE_COORD = re.compile(r"X(-?[\d.]+)Y(-?[\d.]+)")
@@ -135,13 +150,67 @@ def classify_copper(path: str, name: str) -> bool:
     return is_copper_filename(name)
 
 
+def _load_manifest(package_dir: str
+                    ) -> Optional[Tuple[Dict[str, str], List[Dict[str, str]]]]:
+    """读取包根 ``manifest.json``；无文件返回 None。
+
+    返回 ``(role_map, skipped)``：``role_map`` 为完整路径 -> role；
+    ``skipped`` 为未知 role 的留痕条目。manifest 指向的文件必须存在，
+    缺失直接报错，不静默跳过。
+    """
+    path = os.path.join(package_dir, _MANIFEST_NAME)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PackageLoadError(f"invalid manifest.json: {exc}") from exc
+    entries = data.get("files")
+    if not isinstance(entries, list):
+        raise PackageLoadError("manifest.json: 'files' must be a list")
+    role_map: Dict[str, str] = {}
+    skipped: List[Dict[str, str]] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise PackageLoadError("manifest.json: file entries must be objects")
+        name = entry.get("name")
+        if not name:
+            raise PackageLoadError("manifest.json: file entry missing 'name'")
+        # 磁盘实际文件名取 disk_name（兼容保留前缀的兜底名），缺省回退 name。
+        disk_name = entry.get("disk_name") or name
+        role = str(entry.get("role") or entry.get("kind") or "other").lower()
+        full = os.path.join(package_dir, disk_name)
+        if not os.path.isfile(full):
+            raise PackageLoadError(
+                f"manifest.json references missing file: {disk_name}")
+        if role not in _ROLE_TO_GROUP:
+            skipped.append({"file": name,
+                            "reason": f"unknown manifest role: {role}"})
+            role = "other"
+        role_map[full] = role
+    return role_map, skipped
+
+
 def discover(package_dir: str) -> Dict[str, List[str]]:
-    """把生产包文件分成 gerber / drill / netlist / pad_truth / other。"""
+    """把生产包文件分成 gerber / drill / netlist / pad_truth / other。
+
+    有 ``manifest.json`` 时按 role 路由（文件名中性，不参与判断）；
+    无 manifest 时保持既有前缀 / 后缀文件名逻辑，行为不变。
+    """
     if not os.path.isdir(package_dir):
         raise PackageLoadError(f"package directory not found: {package_dir}")
     groups: Dict[str, List[str]] = {
         "gerber": [], "drill": [], "netlist": [], "pad_truth": [], "other": [],
     }
+    manifest = _load_manifest(package_dir)
+    if manifest is not None:
+        role_map, skipped = manifest
+        for full, role in role_map.items():
+            groups[_ROLE_TO_GROUP[role]].append(full)
+        groups["skipped"] = skipped
+        return groups
+
     for full in _iter_files(package_dir):
         name = os.path.basename(full)
         upper = name.upper()
@@ -172,6 +241,7 @@ def load_package(package_dir: str) -> Package:
     warnings: List[ParseWarning] = []
     source_files: List[str] = []
     skipped: List[Dict[str, str]] = []
+    skipped.extend(groups.get("skipped", []))
     parse_unsupported: List[Dict[str, object]] = []
     unit = "MM"
 
