@@ -67,6 +67,28 @@ class TestBaselineCli(unittest.TestCase):
             out_o = Path(tmp) / "observe"
             self.assertEqual(_run(MUTANTS / "M2_short", out_o, "observe"), 0)
 
+    def test_non_diagnostic_records_false_in_notes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            self.assertEqual(_run(FIXTURE, out), 0)
+            manifest = json.loads(
+                (out / "run-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("diagnostic: false", manifest["notes"])
+
+    def test_diagnostic_does_not_change_verdict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            argv = ["--package", str(FIXTURE), "--truth", str(TRUTH),
+                    "--pad-truth", str(PAD_TRUTH), "--out", str(out),
+                    "--diagnostic"]
+            self.assertEqual(cli.run(argv), 0)
+            verdict = json.loads((out / "verdict.json").read_text(encoding="utf-8"))
+            self.assertEqual(verdict["verdict"], "equivalent")
+            self.assertEqual(verdict["exit_code"], 0)
+            manifest = json.loads(
+                (out / "run-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("diagnostic: true", manifest["notes"])
+
 
 class TestReportShell(unittest.TestCase):
     def test_report_writes_markdown(self) -> None:

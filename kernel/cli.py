@@ -4,11 +4,20 @@
 
     python3 -m kernel.cli --package <生产包目录> [--truth netlist.net] \
         [--pad-truth pad-truth.json] [--eprj3 <dir>] [--out <dir>] \
-        [--mode observe|enforce] [--policy <path>]
+        [--mode observe|enforce] [--policy <path>] [--diagnostic]
 
 产出 ``findings.json`` / ``verdict.json`` / ``run-manifest.json``，三者都过
 对应 schema；stdout 打一张人读表。退出码：0 通过或 observe 下有发现；
 2 enforce 下存在 blocker；3 blocked / unsupported / 内部错误。
+
+``--mode`` 与 ``--diagnostic`` 是两条正交的开关，不要混淆：
+
+- ``--mode observe|enforce``：只影响 **blocker 的退出码**。observe 只报告不
+  阻塞（有发现也返回 0）；enforce 下存在 blocker 返回 2。判定规则本身不变。
+- ``--diagnostic``：**不改变 verdict 判定规则与退出码**。它声明即使命中未
+  支持特性，也保证解析、连通、五项检查、findings 全部跑完（不提前 return），
+  并在 stdout 附加「按 code 的计数表 + 未支持特性清单」，供标定 / 复核使用。
+  有未支持特性时 verdict 仍为 ``unsupported``、exit 仍为 3。
 """
 
 from __future__ import annotations
@@ -66,6 +75,9 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     ap.add_argument("--eprj3", help=".eprj3 工程目录（Mode A 标识）")
     ap.add_argument("--out", default="out/verify", help="产物输出目录")
     ap.add_argument("--mode", choices=["observe", "enforce"], help="覆盖策略模式")
+    ap.add_argument("--diagnostic", action="store_true",
+                    help="标定模式：遇未支持特性仍走完全流程，输出按 code 计数表"
+                         "与未支持清单；不改变 verdict 与退出码")
     ap.add_argument("--policy", help="显式覆盖策略文件路径")
     return ap.parse_args(argv)
 
@@ -168,6 +180,24 @@ def _print_human_table(result: equivalence.EquivalenceResult,
         print("findings: none")
 
 
+def _print_diagnostic_report(result: equivalence.EquivalenceResult,
+                             verdict: Dict[str, Any]) -> None:
+    """diagnostic 附加报告：按 code 计数表 + 未支持特性清单（不改判定）。"""
+    print("diagnostic: 按 code 计数")
+    by_code = verdict["findings"]["by_code"]
+    if by_code:
+        for code, count in sorted(by_code.items()):
+            print(f"  {code:<32} {count}")
+    else:
+        print("  (none)")
+    print("diagnostic: 未支持特性")
+    if result.unsupported:
+        for feature in result.unsupported:
+            print(f"  - {feature}")
+    else:
+        print("  (none)")
+
+
 def run(argv: Optional[List[str]] = None) -> int:
     args = _parse_args(argv)
     started = time.perf_counter()
@@ -244,6 +274,7 @@ def run(argv: Optional[List[str]] = None) -> int:
     finished_at = datetime.now().isoformat(timespec="seconds")
     duration_ms = (time.perf_counter() - started) * 1000.0
     notes_extra: List[str] = []
+    notes_extra.append(f"diagnostic: {'true' if args.diagnostic else 'false'}")
     if skipped_files:
         notes_extra.append(
             "skipped non-copper files: " + "; ".join(
@@ -260,6 +291,8 @@ def run(argv: Optional[List[str]] = None) -> int:
     _write("run-manifest.json", manifest, "manifest")
 
     _print_human_table(result, verdict, skipped_files)
+    if args.diagnostic:
+        _print_diagnostic_report(result, verdict)
     return result.exit_code
 
 

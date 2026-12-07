@@ -240,3 +240,25 @@ W1 不做布尔几何运算。
   `UnsupportedFeature("slot-drill-arc")`，上层映射 `DRILL_FEATURE_UNSUPPORTED`。
 - **铣槽 / routed slot**（布线式开槽）不在 v1 子集；未知 Excellon 命令同归
   `DRILL_FEATURE_UNSUPPORTED`。
+
+
+## 6. 2026-12-07 变更：`--diagnostic` 标定模式（T4）
+
+### 6.1 语义
+
+- `--diagnostic` **不改变 verdict 判定规则与退出码**：命中未支持特性时
+  verdict 仍为 `unsupported`、exit 仍 3。它只声明「即使遇未支持特性，也保证
+  解析、连通、五项检查、findings 全部跑完（不提前 return）」，并在 stdout
+  附加按 code 计数表与未支持特性清单，供标定 / 复核使用。
+- 与 `--mode observe|enforce` 的区别：`mode` 只影响 blocker 的退出码；
+  `diagnostic` 影响「遇未支持特性是否走完全流程」与附加报告，二者正交、
+  可叠加。
+
+### 6.2 manifest 记录口径
+
+- `run-manifest.schema.json` 为 `additionalProperties: false`，本轮不新增顶层
+  字段（避免 schema 契约随标定功能一起漂移）；diagnostic 开关写入
+  `manifest.notes` 自由文本通道（`diagnostic: true/false`），与非铜层跳过、
+  Mode B 降级原因同通道。后续若要机器消费该标记，再独立 commit 升 schema
+  补 `diagnostic: boolean` 字段。
+- `verdict.json` 不记录 diagnostic：判定结果与标定开关无关。
