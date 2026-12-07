@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 画板 → 生产：全流程与卡点</title>
+<style>
+  :root{
+    --ink:#111111; --muted:#6b7280; --line:#d8d8d4; --soft:#f6f6f3;
+    --accent:#c8102e; --accent-soft:#fbeaec;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#fff;color:var(--ink);}
+  body{
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    line-height:1.65;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:44px 32px 56px;}
+
+  header{border-bottom:1px solid var(--ink);padding-bottom:22px;margin-bottom:34px;}
+  .kicker{font-size:12px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin:0 0 10px;}
+  h1{font-size:34px;line-height:1.25;margin:0 0 10px;font-weight:800;letter-spacing:-.01em;}
+  .thesis{font-size:15px;color:#333;margin:0;max-width:760px;}
+  .thesis b{color:var(--accent);}
+
+  .legend{display:flex;gap:22px;flex-wrap:wrap;margin:20px 0 0;font-size:12.5px;color:var(--muted);}
+  .legend span.dot{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:1px;border:1px solid var(--ink);}
+  .legend .d1{background:#fff;}
+  .legend .d2{background:var(--accent);border-color:var(--accent);}
+  .legend .d3{background:var(--ink);}
+
+  .domain-head{display:flex;align-items:baseline;gap:12px;margin:26px 0 14px;}
+  .domain-head .idx{font-size:12px;letter-spacing:.16em;color:var(--muted);}
+  .domain-head .name{font-size:16px;font-weight:700;}
+  .domain-head .note{font-size:12.5px;color:var(--muted);margin-left:auto;}
+
+  .pipeline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;}
+  .pipeline.four{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .step{
+    border:1px solid var(--line);background:#fff;padding:16px 14px 14px;
+    min-height:132px;display:flex;flex-direction:column;gap:8px;position:relative;
+  }
+  .step .num{font-size:11px;letter-spacing:.12em;color:var(--muted);}
+  .step .title{font-size:14.5px;font-weight:700;display:block;}
+  .step .desc{font-size:12.5px;color:#555;display:block;}
+  .step .meta{font-size:11.5px;color:var(--muted);margin-top:auto;display:block;}
+  .step.risk{border-color:#e2b6bc;background:#fffafb;}
+  .step.risk .meta{color:var(--accent);}
+
+  .boundary{position:relative;margin:34px 0 30px;padding:0;}
+  .boundary .rule{border-top:2px dashed var(--ink);}
+  .boundary .caption{
+    position:absolute;left:0;top:-11px;background:#fff;padding-right:14px;
+    font-size:11.5px;letter-spacing:.14em;color:var(--muted);
+  }
+  .boundary .caption b{color:var(--ink);font-weight:700;}
+
+  .gate{
+    margin:26px auto 0;max-width:640px;border:2px solid var(--ink);background:#fff;
+    position:relative;
+  }
+  .gate:before{content:"";position:absolute;left:0;top:0;right:0;height:6px;background:var(--accent);}
+  .gate-inner{padding:22px 24px 20px;}
+  .gate-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;}
+  .badge{
+    background:var(--accent);color:#fff;font-size:10.5px;letter-spacing:.16em;
+    padding:3px 8px;font-weight:700;
+  }
+  .gate-name{font-size:21px;font-weight:800;letter-spacing:-.01em;}
+  .gate-role{font-size:13px;color:#333;margin:0 0 14px;}
+  .gate ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;}
+  .gate li{font-size:12.8px;color:#333;display:grid;grid-template-columns:34px 1fr;gap:6px;}
+  .gate li b{color:var(--accent);font-size:12px;letter-spacing:.04em;}
+  .gate-exit{
+    margin-top:14px;border-top:1px solid var(--line);padding-top:12px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);
+  }
+  .gate-exit code{background:var(--soft);border:1px solid var(--line);padding:2px 7px;color:var(--ink);font-size:12px;}
+
+  .cost{margin:20px 0 0;font-size:12.5px;color:var(--muted);text-align:center;}
+  .cost b{color:var(--ink);}
+
+  h2{font-size:20px;margin:52px 0 6px;font-weight:800;letter-spacing:-.01em;}
+  .sub{font-size:13px;color:var(--muted);margin:0 0 16px;}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:11.5px;letter-spacing:.1em;color:var(--muted);font-weight:600;border-bottom:1px solid var(--ink);}
+  tr.ours td{background:var(--accent-soft);}
+  tr.ours td:first-child{box-shadow:inset 3px 0 0 var(--accent);font-weight:700;}
+
+  .traps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px;}
+  .trap{border:1px solid var(--line);padding:14px;}
+  .trap .t{font-size:13.5px;font-weight:700;display:block;margin-bottom:5px;}
+  .trap .s{font-size:12px;color:#555;display:block;}
+  .trap .w{font-size:11.5px;color:var(--accent);display:block;margin-top:8px;}
+
+  .verdict{margin-top:18px;border:1px solid var(--ink);}
+  .v-ctrl{display:flex;border-bottom:1px solid var(--line);}
+  .v-ctrl button{
+    appearance:none;background:#fff;border:0;border-right:1px solid var(--line);
+    padding:10px 16px;font-size:12.5px;cursor:pointer;color:var(--muted);
+    font-family:inherit;
+  }
+  .v-ctrl button.active{background:var(--ink);color:#fff;}
+  .v-body{display:grid;grid-template-columns:1.1fr .9fr;gap:0;}
+  .v-left{padding:18px 20px;border-right:1px solid var(--line);}
+  .v-right{padding:18px 20px;}
+  .v-label{font-size:11px;letter-spacing:.12em;color:var(--muted);display:block;margin-bottom:6px;}
+  .v-big{font-size:24px;font-weight:800;display:block;line-height:1.2;}
+  .v-big.fail{color:var(--accent);}
+  .v-note{font-size:12px;color:var(--muted);display:block;margin-top:6px;}
+  .v-code{font-size:28px;font-weight:800;display:block;}
+  .v-act{font-size:12.5px;display:block;margin-top:6px;}
+  pre{
+    margin:0;border-top:1px solid var(--line);background:var(--soft);
+    padding:14px 18px;font-size:12px;line-height:1.6;overflow:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .c-key{color:#7a1f2b;} .c-str{color:#1f4d33;}
+
+  footer{margin-top:46px;border-top:1px solid var(--line);padding-top:16px;display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
+  footer b{color:var(--ink);}
+
+  @media (max-width:900px){
+    .pipeline,.pipeline.four,.traps{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .v-body{grid-template-columns:1fr;}
+    .v-left{border-right:0;border-bottom:1px solid var(--line);}
+    h1{font-size:27px;}
+  }
+  @media (max-width:560px){
+    .wrap{padding:28px 18px 40px;}
+    .pipeline,.pipeline.four,.traps{grid-template-columns:1fr;}
+    h1{font-size:23px;}
+  }
+  @media print{
+    body{background:#fff;}
+    .v-ctrl{display:none;}
+    .wrap{max-width:none;padding:0;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="kicker">pcb-verify · flow map · 2026-12-07</p>
+    <h1>从一句提示词，到一块能下单的板</h1>
+    <p class="thesis">AI 把设计做完，不等于生产文件能下厂。我们守的不是设计，是<b>“设计变成生产文件”的那道门</b>。</p>
+    <div class="legend">
+      <span><span class="dot d1"></span>设计域（设计意图）</span>
+      <span><span class="dot d3"></span>制造域（物理现实）</span>
+      <span><span class="dot d2"></span>我们的阻塞闸门</span>
+    </div>
+  </header>
+
+  <div class="domain-head">
+    <span class="idx">01 — DESIGN</span>
+    <span class="name">设计域</span>
+    <span class="note">AI + EDA 客户端，产出是“意图”</span>
+  </div>
+
+  <section class="pipeline">
+    <div class="step">
+      <span class="num">01</span>
+      <span class="title">需求 / 提示词</span>
+      <span class="desc">人给目标、器件、尺寸与约束</span>
+      <span class="meta">输入</span>
+    </div>
+    <div class="step">
+      <span class="num">02</span>
+      <span class="title">原理图生成</span>
+      <span class="desc">Agent 调 EDA API 放器件、连线、出网表</span>
+      <span class="meta">.eprj3 + 网表</span>
+    </div>
+    <div class="step">
+      <span class="num">03</span>
+      <span class="title">PCB 布局布线</span>
+      <span class="desc">摆放、走线、铺铜、过孔、丝印</span>
+      <span class="meta">PCB 文档</span>
+    </div>
+    <div class="step">
+      <span class="num">04</span>
+      <span class="title">设计内检查</span>
+      <span class="desc">ERC / DRC / 飞线检查，通常全绿</span>
+      <span class="meta">“我这里没问题”</span>
+    </div>
+    <div class="step risk">
+      <span class="num">05</span>
+      <span class="title">生产文件导出</span>
+      <span class="desc">Gerber / 钻孔 / 钢网 / 坐标 / BOM</span>
+      <span class="meta">格式转换从这里开始失真</span>
+    </div>
+  </section>
+
+  <div class="boundary">
+    <div class="rule"></div>
+    <div class="caption"><b>文件交付边界</b>　设计意图 → 物理现实</div>
+
+    <div class="gate">
+      <div class="gate-inner">
+        <div class="gate-top">
+          <span class="badge">BLOCKING GATE</span>
+          <span class="gate-name">pcb-verify</span>
+        </div>
+        <p class="gate-role">下单前唯一一次“生产包 ↔ 设计网表”的独立复核。板厂只看 Gerber，这里替设计方先看一眼。</p>
+        <ul>
+          <li><b>L0</b><span>五项等价 + 开路 / 短路 / 缺 via / 缺 pad，逐条给可复核坐标（纯算法，零 LLM）</span></li>
+          <li><b>L1</b><span>定严重度、区分历史遗留；只能升，不能降</span></li>
+          <li><b>L2</b><span>归因与修法建议；只出建议，不改文件</span></li>
+        </ul>
+        <div class="gate-exit">
+          <span>enforce 模式</span><code>blocker &gt; 0 → exit 2</code>
+          <span>拒绝放行</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="domain-head">
+    <span class="idx">02 — MANUFACTURE</span>
+    <span class="name">制造域</span>
+    <span class="note">板厂只认文件，不认意图</span>
+  </div>
+
+  <section class="pipeline four">
+    <div class="step">
+      <span class="num">06</span>
+      <span class="title">板厂 DFM / CAM</span>
+      <span class="desc">网络对比、开短路、工艺可行性</span>
+      <span class="meta">第一道外部检查</span>
+    </div>
+    <div class="step">
+      <span class="num">07</span>
+      <span class="title">下单 / 排产</span>
+      <span class="desc">确认工艺、拼板、交期与责任</span>
+      <span class="meta">钱在这里花出去</span>
+    </div>
+    <div class="step">
+      <span class="num">08</span>
+      <span class="title">制造</span>
+      <span class="desc">蚀刻、钻孔、沉金、阻焊、成型</span>
+      <span class="meta">错误变成废板</span>
+    </div>
+    <div class="step">
+      <span class="num">09</span>
+      <span class="title">SMT / 测试 / 交付</span>
+      <span class="desc">贴片、ICT / 飞针、功能测试</span>
+      <span class="meta">最后才发现，最贵</span>
+    </div>
+  </section>
+
+  <p class="cost">错误的逃逸成本：设计内 <b>1×</b>　→　交付前 <b>10×</b>　→　量产后 <b>100×</b>（经验值）</p>
+
+  <h2>三道防线，各管一段</h2>
+  <p class="sub">DRC 管“设计规则”，板厂 DFM 管“能不能造”，中间的“文件是不是那张图”没人管。</p>
+  <table>
+    <thead>
+      <tr><th>防线</th><th>时点</th><th>能发现</th><th>发现不了</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>ERC / DRC</td>
+        <td>设计内</td>
+        <td>间距、线宽、未连接、规则冲突</td>
+        <td>导出丢 via、精度开路、内层缺失、Gerber 与网表不一致</td>
+      </tr>
+      <tr class="ours">
+        <td>pcb-verify</td>
+        <td>交付前</td>
+        <td>焊盘 / 网络 / 归属、开路、短路、缺 via、缺 pad、悬空</td>
+        <td>设计本身接错（原理图与 PCB 一致地错）、制造缺陷、SI / PI / EMC</td>
+      </tr>
+      <tr>
+        <td>板厂 DFM / AOI</td>
+        <td>制造前 / 中</td>
+        <td>工艺可行性、蚀刻 / 孔偏 / 铜渣</td>
+        <td>设计意图对不对（没有网表时无从判断）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>最容易被漏掉的，恰恰是格式转换</h2>
+  <p class="sub">这四类问题在 EDA 里看着都对，DRC 也是绿的，但生产文件已经不是那张图了。</p>
+  <div class="traps">
+    <div class="trap">
+      <span class="t">导出丢 via</span>
+      <span class="s">设计里网络连通，Gerber 里只剩孤立焊盘</span>
+      <span class="w">工具 bug / 版本差异</span>
+    </div>
+    <div class="trap">
+      <span class="t">精度开路</span>
+      <span class="s">屏幕上看是连着的，导出后差 0.001 mm</span>
+      <span class="w">单位换算 / 舍入</span>
+    </div>
+    <div class="trap">
+      <span class="t">内层 / 负片缺失</span>
+      <span class="s">文件清单齐全，但某一层根本没生成</span>
+      <span class="w">层映射 / 极性</span>
+    </div>
+    <div class="trap">
+      <span class="t">铺铜异常</span>
+      <span class="s">Hatch 不等于 Flood，铜没有真正连上</span>
+      <span class="w">灌注状态 / 改线未重铺</span>
+    </div>
+  </div>
+
+  <h2>闸门到底怎么卡</h2>
+  <p class="sub">同一块板，只差一个“是否发现 blocker”，出口完全相反。</p>
+
+  <div class="verdict">
+    <div class="v-ctrl">
+      <button type="button" class="active" data-state="pass">正常板</button>
+      <button type="button" data-state="fail">发现 1 处开路</button>
+    </div>
+    <div class="v-body">
+      <div class="v-left">
+        <span class="v-label">VERDICT</span>
+        <strong class="v-big" id="v-big">EQUIVALENT</strong>
+        <span class="v-note" id="v-note">5 / 5 项通过 · 0 blocker · findings 为空</span>
+      </div>
+      <div class="v-right">
+        <span class="v-label">EXIT CODE</span>
+        <strong class="v-code" id="v-code">0</strong>
+        <span class="v-act" id="v-act">放行：可以进入下单流程</span>
+      </div>
+    </div>
+    <pre id="v-json"><span class="c-key">"verdict"</span>: <span class="c-str">"equivalent"</span>,
+<span class="c-key">"findings"</span>: []</pre>
+  </div>
+
+  <footer>
+    <span><b>pcb-verify</b> · 从生产文件反向重建真实网表</span>
+    <span>输入：.eprj3 或生产包 + 设计网表</span>
+    <span>输出：findings.json + report.md + 退出码</span>
+    <span><b>核验通过 ≠ 可投产</b></span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  var state = {
+    pass: {
+      big: "EQUIVALENT",
+      note: "5 / 5 项通过 · 0 blocker · findings 为空",
+      code: "0",
+      act: "放行：可以进入下单流程",
+      json: '<span class="c-key">"verdict"</span>: <span class="c-str">"equivalent"</span>,\n<span class="c-key">"findings"</span>: []'
+    },
+    fail: {
+      big: "NOT EQUIVALENT",
+      note: "5 项中 1 项失败 · 1 blocker · 已定位到焊盘",
+      code: "2",
+      act: "阻断：拒绝放行，先改图再重导",
+      json: '<span class="c-key">"verdict"</span>: <span class="c-str">"not_equivalent"</span>,\n<span class="c-key">"findings"</span>: [{\n  <span class="c-key">"code"</span>: <span class="c-str">"OPEN_CIRCUIT"</span>,\n  <span class="c-key">"severity"</span>: <span class="c-str">"blocker"</span>,\n  <span class="c-key">"net"</span>: <span class="c-str">"VDDS"</span>,\n  <span class="c-key">"coordinates_mm"</span>: [12.34, 5.67]\n}]'
+    }
+  };
+  var buttons = document.querySelectorAll(".v-ctrl button");
+  var big = document.getElementById("v-big");
+  var note = document.getElementById("v-note");
+  var code = document.getElementById("v-code");
+  var act = document.getElementById("v-act");
+  var json = document.getElementById("v-json");
+  function render(key){
+    var s = state[key];
+    big.textContent = s.big;
+    big.className = "v-big" + (key === "fail" ? " fail" : "");
+    note.textContent = s.note;
+    code.textContent = s.code;
+    act.textContent = s.act;
+    json.innerHTML = s.json;
+  }
+  buttons.forEach(function(b){
+    b.addEventListener("click", function(){
+      buttons.forEach(function(x){ x.classList.remove("active"); });
+      b.classList.add("active");
+      render(b.getAttribute("data-state"));
+    });
+  });
+})();
+</script>
+</body>
+</html>

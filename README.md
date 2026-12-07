@@ -9,6 +9,14 @@
 
 #嘉立创EDA AI生态热身赛 #嘉立创EDA CLI API AI硬件开发工具生态热身赛
 
+## 当前状态
+
+- **v1（2026-12-04）**：DoD 1–9 通过，验收口径见下方「v1 验收表（DoD）」。
+- **2026-12-07 一轮**：只做测量尺——数据集登记与取数、294 板标定、盲测框架、
+  内核诊断模式 / 槽孔解析 / Mode B 降级；不扩功能面。
+- 294 板标定留痕：[`docs/official-board-findings.md`](docs/official-board-findings.md)；
+  整体流程图：[`docs/diagrams/ai-pcb-flow.html`](docs/diagrams/ai-pcb-flow.html)。
+
 ## v1 模块状态
 
 | 模块 | 路径 | v1 状态 |
@@ -76,6 +84,35 @@ python3 -m kernel.cli \
 期望：解析完成、产出 findings；单板 < 60 s、峰值内存 < 1 GB；**不要求五项全绿**
 （官方参考板 DRC 未清零，历史问题如实留痕）。
 
+## 数据集与复现
+
+样本清单（来源、许可证、层数 / 器件数、文件清单、真值来源、可得性）：
+[`docs/dataset.md`](docs/dataset.md)；取数脚本：
+[`scripts/fetch-dataset.sh`](scripts/fetch-dataset.sh)（`--list` / `--only` / `--verify` / `--cache`）。
+
+最短可用命令（列出全部样本与可得性，不下载）：
+
+```bash
+bash scripts/fetch-dataset.sh --list
+```
+
+## 盲测
+
+盲测协议（盲包目录结构、盲键 schema、评分维度、隔离边界、反泄漏清单）：
+[`docs/blind-test.md`](docs/blind-test.md)；去标识化工具：
+[`eval/blind/sanitize.py`](eval/blind/sanitize.py)；评分器 `eval/blind/score.py`，
+必须以模块方式调用（`python3 -m eval.blind.score`）。
+
+最短可用命令：
+
+```bash
+# 生成盲包与盲键
+python3 eval/blind/sanitize.py --source <包> --out <目录> --clean
+
+# 对被测方产物评分
+python3 -m eval.blind.score --findings <run> --key <key.json>
+```
+
 ## v1 验收表（DoD）
 
 | # | 验收条目 | 对应命令 / 文件 |
@@ -120,6 +157,12 @@ python3 -m kernel.cli \
 > 注意：架构文档 §5 的能力矩阵是**目标态**；v1 实际只覆盖上表左列，
 > 旋转角与爬电距离等仍在 `policy/verify-policy.yml` 的 `unsupported` 清单里，
 > 命中即显式报未支持，不冒称已证明。
+
+## 已知限制
+
+- 294 板 precision 0.000，7 条全为待定，只能当回归基线。
+- Ucamco 等公开样本无网表，只能做解析/干净板误报测试。
+- Gerber 形式的钻孔图（X2/X3 `%TF.FileFunction,Plated/NonPlated`）暂不支持，只认 `Drill_*.DRL`。
 
 ## License
 
