@@ -168,6 +168,7 @@ def load_package(package_dir: str) -> Package:
     groups = discover(package_dir)
     layers: Dict[str, object] = {}
     drills: List[object] = []
+    slots: List[object] = []
     warnings: List[ParseWarning] = []
     source_files: List[str] = []
     skipped: List[Dict[str, str]] = []
@@ -212,6 +213,7 @@ def load_package(package_dir: str) -> Package:
             })
             continue
         drills.extend(result.hits)
+        slots.extend(result.slots)
         source_files.append(name)
         if result.unit == "IN":
             unit = "IN"
@@ -219,6 +221,7 @@ def load_package(package_dir: str) -> Package:
     package = Package(
         layers=layers,  # type: ignore[arg-type]
         drills=drills,  # type: ignore[arg-type]
+        slots=slots,  # type: ignore[arg-type]
         unit=unit,
         source_files=source_files,
         warnings=warnings,

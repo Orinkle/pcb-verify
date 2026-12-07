@@ -281,6 +281,36 @@ class Via:
 
 
 @dataclass
+class Slot:
+    """G85 直线槽孔（长圆孔 / 胶囊形通孔）。
+
+    解析层从 Excellon ``X..Y..G85X..Y..`` 两端点 + 当前刀具直径生成；
+    弧形槽（G85 带 G02/G03）不在 v1 子集内，解析层仍抛
+    :class:`UnsupportedFeature`，不构造本对象。
+
+    字段：
+        start, end:   槽轴线两端点，mm。
+        diameter:     槽宽（刀具直径），mm，必须 > 0。
+        top_layer:    起始层名，上层回填；解析层为 None。
+        bottom_layer: 终止层名，上层回填；解析层为 None。
+        source_file:  来源钻孔文件名。
+        source_line:  来源行号（1-based）。
+    """
+
+    start: XY
+    end: XY
+    diameter: float
+    top_layer: Optional[str] = None
+    bottom_layer: Optional[str] = None
+    source_file: Optional[str] = None
+    source_line: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        if self.diameter <= 0:
+            raise ValueError(f"slot diameter must be > 0 mm, got {self.diameter}")
+
+
+@dataclass
 class Region:
     """G36/G37 区域填充轮廓。
 
@@ -358,6 +388,7 @@ class Package:
 
     layers: Dict[str, Layer]
     drills: List[Via] = field(default_factory=list)
+    slots: List[Slot] = field(default_factory=list)
     unit: str = "MM"
     source_files: List[str] = field(default_factory=list)
     metadata: Dict[str, str] = field(default_factory=dict)
@@ -365,7 +396,8 @@ class Package:
 
     def summary_lines(self) -> List[str]:
         """人读统计：每层 pad/track/region 数 + 钻孔命中数。"""
-        lines = [f"unit={self.unit} layers={len(self.layers)} drills={len(self.drills)}"]
+        lines = [f"unit={self.unit} layers={len(self.layers)} drills={len(self.drills)} "
+                 f"slots={len(self.slots)}"]
         for name, layer in self.layers.items():
             c = layer.counts()
             neg = " IPNEG" if layer.is_negative else ""

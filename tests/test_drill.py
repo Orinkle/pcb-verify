@@ -63,17 +63,52 @@ class TestSyntheticDrill(unittest.TestCase):
         self.assertAlmostEqual(hit.x, 2.54, places=4)
         self.assertAlmostEqual(hit.y, 5.08, places=4)
 
-    def test_slot_drill_unsupported(self) -> None:
+    def test_straight_g85_slot_parsed(self) -> None:
         text = "\n".join([
             "M48",
             "METRIC",
             "T01C0.3",
             "%",
             "T01",
-            "G85X1.0Y0X2.0Y0",
+            "X1.0Y0.0G85X2.0Y0.0",
             "M30",
         ])
-        with self.assertRaises(UnsupportedFeature):
+        drill = parse_drill(text, source_name="syn.DRL")
+        self.assertEqual(len(drill.slots), 1)
+        self.assertEqual(len(drill.hits), 0)
+        slot = drill.slots[0]
+        self.assertAlmostEqual(slot.start[0], 1.0, places=4)
+        self.assertAlmostEqual(slot.start[1], 0.0, places=4)
+        self.assertAlmostEqual(slot.end[0], 2.0, places=4)
+        self.assertAlmostEqual(slot.end[1], 0.0, places=4)
+        self.assertAlmostEqual(slot.diameter, 0.3, places=4)
+        self.assertEqual(slot.source_line, 6)
+
+    def test_arc_g85_slot_unsupported(self) -> None:
+        text = "\n".join([
+            "M48",
+            "METRIC",
+            "T01C0.3",
+            "%",
+            "T01",
+            "X1.0Y0.0G85G02X2.0Y0.0",
+            "M30",
+        ])
+        with self.assertRaises(UnsupportedFeature) as ctx:
+            parse_drill(text, source_name="syn.DRL")
+        self.assertEqual(ctx.exception.feature, "slot-drill-arc")
+
+    def test_malformed_g85_without_endpoint_raises_parse_error(self) -> None:
+        text = "\n".join([
+            "M48",
+            "METRIC",
+            "T01C0.3",
+            "%",
+            "T01",
+            "G85X1.0Y0",
+            "M30",
+        ])
+        with self.assertRaises(ParseError):
             parse_drill(text, source_name="syn.DRL")
 
     def test_hit_without_tool_definition_raises(self) -> None:

@@ -58,6 +58,16 @@ def distance_point_segment(p: XY, a: XY, b: XY) -> float:
     return math.hypot(px - qx, py - qy)
 
 
+def point_in_capsule(p: XY, a: XY, b: XY, radius: float,
+                     tol: float = 0.0) -> bool:
+    """点 p 是否落在长圆孔（胶囊形）内：轴线段 ab + 半径 ``radius``，两端半圆头。
+
+    复用点到线段最短距离：投影落在线段上按垂直距离，落在线段外按端点距离，
+    即胶囊本体 + 两端半圆帽的并集。``tol`` 为吸附余量（mm）。
+    """
+    return distance_point_segment(p, a, b) <= radius + tol
+
+
 def _ccw(a: XY, b: XY, c: XY) -> float:
     return (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0])
 

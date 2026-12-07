@@ -13,6 +13,7 @@ from kernel.model import (
     Pad,
     POLARITY_DARK,
     Region,
+    Slot,
     Track,
     Via,
 )
@@ -100,6 +101,26 @@ class TestSyntheticConnect(unittest.TestCase):
         result = connectivity.build(pkg)
         self.assertEqual(result.stats["matched_vias"], 1)
         self.assertEqual(result.groups[0].pads[0].layer, "TopLayer")
+
+    def test_slot_links_pads_at_both_ends(self) -> None:
+        slot = Slot(start=(0.0, 0.0), end=(3.0, 0.0), diameter=0.6)
+        top = Layer(name="TopLayer",
+                    pads=[_pad(0.0, 0.0, "TopLayer"), _pad(3.0, 0.0, "TopLayer")])
+        pkg = Package(layers={"TopLayer": top}, slots=[slot])
+        result = connectivity.build(pkg)
+        self.assertEqual(result.stats["groups"], 1)
+        self.assertEqual(len(result.groups[0].pads), 2)
+        self.assertEqual(len(result.slots), 1)
+        self.assertEqual(result.slots[0]["matched_layers"], ["TopLayer"])
+
+    def test_slot_connects_cross_layer_pads(self) -> None:
+        slot = Slot(start=(1.0, 1.0), end=(1.0, 1.0), diameter=0.6)
+        top = Layer(name="TopLayer", pads=[_pad(1.0, 1.0, "TopLayer")])
+        bottom = Layer(name="BottomLayer", pads=[_pad(1.0, 1.0, "BottomLayer")])
+        pkg = Package(layers={"TopLayer": top, "BottomLayer": bottom}, slots=[slot])
+        result = connectivity.build(pkg)
+        self.assertEqual(result.stats["groups"], 1)
+        self.assertEqual(len(result.groups[0].pads), 2)
 
 
 class TestPerformance(unittest.TestCase):

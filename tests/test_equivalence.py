@@ -245,6 +245,21 @@ class TestUnsupportedMapping(unittest.TestCase):
         finding = next(f for f in result.findings if f["code"] == "INTERNAL_ERROR")
         self.assertIn("macro-primitive-22", finding["evidence"]["note"])
 
+    def test_arc_slot_maps_to_drill_feature_unsupported(self) -> None:
+        markers = [{
+            "feature": "slot-drill-arc", "file": "Drill_PTH_Through.DRL",
+            "line": 398, "detail": "X1.0Y0.0G85G02X2.0Y0.0",
+            "source": "drill",
+        }]
+        result = equivalence.check(self._clean_build(), _truth(), VIEW,
+                                   package=_FakePackage(markers))
+        self.assertIn("DRILL_FEATURE_UNSUPPORTED", _codes(result))
+        self.assertEqual(result.verdict, "unsupported")
+        self.assertEqual(result.exit_code, 3)
+        finding = next(f for f in result.findings
+                       if f["code"] == "DRILL_FEATURE_UNSUPPORTED")
+        self.assertIn("slot-drill-arc", finding["evidence"]["note"])
+
 
 if __name__ == "__main__":
     unittest.main()

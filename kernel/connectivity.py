@@ -17,6 +17,7 @@
 ``matched_vias``     钻孔命中且至少对齐一层闪片的过孔数
 ``unmatched_drills`` 未对齐任何铜闪片的钻孔数
 ``copper_layers``    纳入连通判定的铜层名数
+``slots``            G85 直线槽孔数
 ==================== ============================================================
 
 契约缺口（model.py 未预留附加字段，按 W1 说明以实例属性绕过，不改 model）：
@@ -27,6 +28,8 @@
 - ``BuildResult.drill_matches``: ``List[dict]``，每个钻孔的闪片对齐情况，
   ``{x, y, diameter, matched_layers, unmatched}``。
 - ``BuildResult.copper_layers``: ``List[str]``。
+- ``BuildResult.slots``: ``List[dict]``，每个 G85 直线槽的胶囊连通情况，
+  ``{start, end, diameter, matched_layers}``。
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from kernel.model import (
     Package,
     POLARITY_CLEAR,
     POLARITY_DARK,
+    Slot,
     Track,
     Via,
     XY,
@@ -198,6 +202,10 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
         key = f"V:{v_idx}"
         via_nodes.append({"key": key, "via": via, "x": via.x, "y": via.y})
 
+    slot_nodes: List[Dict[str, object]] = []
+    for s_idx, slot in enumerate(package.slots):
+        slot_nodes.append({"key": f"S:{s_idx}", "slot": slot})
+
     # ------------------------------------------------------------------
     # 2) 同层：走线 ↔ 走线相接（拐点 / 端点 / T 型 / 相交）
     # ------------------------------------------------------------------
@@ -293,10 +301,40 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
         })
 
     # ------------------------------------------------------------------
+    # 5b) 槽孔（长圆孔）↔ 焊盘 / 走线端点：落在胶囊内即与槽连通。
+    # 槽为通孔，跨层由槽节点并入各层闪片实现，与过孔同口径。
+    # ------------------------------------------------------------------
+    slot_matches: List[Dict[str, object]] = []
+    for s_idx, slot in enumerate(package.slots):
+        key = f"S:{s_idx}"
+        radius = slot.diameter / 2.0
+        matched_layers: Set[str] = set()
+        for pad_rec in pad_nodes:
+            pad: Pad = pad_rec["pad"]  # type: ignore[assignment]
+            if geometry.point_in_capsule(
+                    (pad.x, pad.y), slot.start, slot.end, radius, snap):
+                uf.union(key, pad_rec["key"])
+                matched_layers.add(str(pad_rec["layer"]))
+        for node in trk_nodes.values():
+            if geometry.point_in_capsule(
+                    (node["x"], node["y"]), slot.start, slot.end, radius, snap):
+                uf.union(key, node["key"])
+                matched_layers.add(str(node["layer"]))
+        if matched_layers:
+            slot.top_layer = sorted(matched_layers)[0]
+            slot.bottom_layer = sorted(matched_layers)[-1]
+        slot_matches.append({
+            "start": list(slot.start), "end": list(slot.end),
+            "diameter": slot.diameter,
+            "matched_layers": sorted(matched_layers),
+        })
+
+    # ------------------------------------------------------------------
     # 6) 悬空走线端点：根内无焊盘 / 过孔 / 其他走线端点
     # ------------------------------------------------------------------
     pad_roots = {uf.find(n["key"]) for n in pad_nodes}
     via_roots = {uf.find(n["key"]) for n in via_nodes}
+    slot_roots = {uf.find(n["key"]) for n in slot_nodes}
     trk_root_segs: Dict[str, Set[int]] = {}
     for key, node in trk_nodes.items():
         root = uf.find(key)
@@ -305,7 +343,7 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
     dangling: List[Dict[str, object]] = []
     for key, node in trk_nodes.items():
         root = uf.find(key)
-        if not (root in pad_roots or root in via_roots
+        if not (root in pad_roots or root in via_roots or root in slot_roots
                 or len(trk_root_segs[root]) > 1):
             dangling.append({
                 "layer": node["layer"], "x": node["x"], "y": node["y"],
@@ -354,6 +392,7 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
         "matched_vias": len(via_nodes) - unmatched,
         "unmatched_drills": unmatched,
         "copper_layers": len(copper),
+        "slots": len(package.slots),
     }
 
     result = BuildResult(groups=groups, pad_assignment=pad_assignment, stats=stats)
@@ -362,4 +401,5 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
     result.unsupported = unsupported  # type: ignore[attr-defined]
     result.drill_matches = drill_matches  # type: ignore[attr-defined]
     result.copper_layers = [l.name for l in copper]  # type: ignore[attr-defined]
+    result.slots = slot_matches  # type: ignore[attr-defined]
     return result

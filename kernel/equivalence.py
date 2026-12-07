@@ -189,7 +189,10 @@ def check(
     if package is not None:
         for marker in getattr(package, "parse_unsupported", []):
             feature = str(marker.get("feature"))
-            if feature == "slot-drill":
+            source = marker.get("source")
+            # 钻孔侧未支持特性（弧形槽 / 未知钻命令）-> DRILL_FEATURE_UNSUPPORTED；
+            # 其余解析特性 -> INTERNAL_ERROR。
+            if source == "drill":
                 code = "DRILL_FEATURE_UNSUPPORTED"
             else:
                 code = "INTERNAL_ERROR"
@@ -201,7 +204,7 @@ def check(
             coordinates: Optional[List[Dict[str, Any]]] = None
             if marker.get("x") is not None and marker.get("y") is not None:
                 coordinates = [{"x": marker["x"], "y": marker["y"],
-                                "role": "slot_drill" if feature == "slot-drill"
+                                "role": "slot_drill" if feature.startswith("slot-")
                                 else "unsupported"}]
             _add_finding(
                 code=code,

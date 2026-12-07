@@ -197,3 +197,46 @@ W1 不做布尔几何运算。
   回填 `Via.top_layer` / `bottom_layer`。
 - 无网络焊盘（机械孔 / 测试点 / 安装孔）由上层按 `policy.equivalence.no_net`
   单列，不计入等价性失败。
+
+
+## 5. 2026-12-07 变更：Slot 与槽孔（T4）
+
+> 本节为接口冻结后的**追加变更记录**；原文 §1–§4 不改。
+> 变更理由：294 官方板含 4 条 G85 直线槽孔，v1 之前一律抛
+> `UnsupportedFeature("slot-drill")` 并把整板判 `unsupported`、exit 3；本轮把
+> **直线长圆孔**纳入可判定子集。弧形槽 / 铣槽仍不支持，见 §5.4。
+
+### 5.1 `Slot`（G85 直线槽孔）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `start` | `XY` | 槽轴线起点，mm。 |
+| `end` | `XY` | 槽轴线终点，mm。 |
+| `diameter` | `float` | 槽宽（刀具直径），mm，**必须 > 0**。 |
+| `top_layer` | `Optional[str]` | 起始层名，上层回填；解析层为 `None`。 |
+| `bottom_layer` | `Optional[str]` | 终止层名，上层回填；解析层为 `None`。 |
+| `source_file` | `Optional[str]` | 来源钻孔文件名。 |
+| `source_line` | `Optional[int]` | 来源行号（1-based）。 |
+
+不变量：`diameter > 0`（构造期校验，违例抛 `ValueError`）；坐标一律 mm，
+单位换算只发生在解析层，上层不再换算。
+
+### 5.2 `Package.slots`
+
+`Package` 新增 `slots: List[Slot]`，与 `drills` 并列；`summary_lines()` 人读
+计数含 `slots`。
+
+### 5.3 连通口径
+
+槽按**长圆孔（胶囊）**参与钻孔连通：落在胶囊内（轴线段 + 两端半圆头，半径
+`diameter/2`，吸附余量取 `tolerance.endpoint_snap`）的焊盘 / 走线端点与槽并入
+同一并查集。槽为通孔，跨层连接由槽节点并入各层闪片实现，与过孔同口径。
+`BuildResult.slots`（实例属性绕过，同 `drill_matches` / `dangling` 等附加字段）
+记录每条槽的 `{start, end, diameter, matched_layers}`；`stats.slots` 为槽孔数。
+
+### 5.4 仍不支持的槽形
+
+- **弧形槽**：G85 走向带 G02/G03 圆弧，解析层抛
+  `UnsupportedFeature("slot-drill-arc")`，上层映射 `DRILL_FEATURE_UNSUPPORTED`。
+- **铣槽 / routed slot**（布线式开槽）不在 v1 子集；未知 Excellon 命令同归
+  `DRILL_FEATURE_UNSUPPORTED`。

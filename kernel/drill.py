@@ -6,7 +6,9 @@
   INCH 在解析层换算 mm。
 - ``T01C0.30480`` 刀具定义（直径，单位随头部声明）；``T01`` 选刀；
   ``X..Y..`` 命中点；重复坐标如实保留两条命中，不去重。
-- ``G85`` 槽孔等未支持结构抛 :class:`UnsupportedFeature`，不静默跳过。
+- ``G85`` 直线槽孔（长圆孔）解析为 :class:`Slot`（两端点 + 当前刀具直径）；
+  弧形槽（G85 带 G02/G03）与其余未支持结构抛
+  :class:`UnsupportedFeature`，不静默跳过。
 
 输出坐标与直径一律 mm。只依赖标准库。
 """
@@ -18,13 +20,15 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from kernel.model import ParseError, UnsupportedFeature, Via
+from kernel.model import ParseError, Slot, UnsupportedFeature, Via
 
 _RE_UNIT = re.compile(r"(METRIC|INCH)(?:,([A-Z]+),(\d+)\.(\d+))?")
 _RE_TOOL_DEF = re.compile(r"^(T\d+)C([\d.]+)")
 _RE_TOOL_SEL = re.compile(r"^(T\d+)$")
 _RE_COORD = re.compile(r"X(-?[\d.]+)Y(-?[\d.]+)")
 _RE_SLOT = re.compile(r"G85")
+_RE_SLOT_COORD = re.compile(r"X(-?[\d.]+)Y(-?[\d.]+)")
+_RE_ARC = re.compile(r"G0[23]")
 
 
 @dataclass
@@ -41,6 +45,7 @@ class DrillFile:
 
     tools: Dict[str, float] = field(default_factory=dict)
     hits: List[Via] = field(default_factory=list)
+    slots: List[Slot] = field(default_factory=list)
     unit: str = "MM"
     source_file: Optional[str] = None
 
@@ -89,10 +94,40 @@ class _DrillParser:
         if line == "M30":
             return
         if _RE_SLOT.search(line):
-            raise UnsupportedFeature(
-                "slot-drill",
-                file=self.source_name, line=line_no, detail=line[:60],
+            # 弧形槽：G85 走向带 G02/G03 圆弧，不在 v1 可判定子集内。
+            if _RE_ARC.search(line):
+                raise UnsupportedFeature(
+                    "slot-drill-arc",
+                    file=self.source_name, line=line_no, detail=line[:60],
+                )
+            coords = _RE_SLOT_COORD.findall(line)
+            if len(coords) < 2:
+                raise ParseError(
+                    "malformed G85 slot: missing second endpoint",
+                    file=self.source_name, line=line_no,
+                )
+            if self.cur_tool is None:
+                raise ParseError(
+                    "G85 slot without selected tool",
+                    file=self.source_name, line=line_no,
+                )
+            diameter = self.result.tools.get(self.cur_tool)
+            if diameter is None:
+                raise ParseError(
+                    f"tool {self.cur_tool} has no TxxC definition",
+                    file=self.source_name, line=line_no,
+                )
+            x1 = _to_mm(self._coord(coords[0][0]), self.unit)
+            y1 = _to_mm(self._coord(coords[0][1]), self.unit)
+            x2 = _to_mm(self._coord(coords[1][0]), self.unit)
+            y2 = _to_mm(self._coord(coords[1][1]), self.unit)
+            self.result.slots.append(
+                Slot(
+                    start=(x1, y1), end=(x2, y2), diameter=diameter,
+                    source_file=self.source_name, source_line=line_no,
+                )
             )
+            return
         if line in ("G05", "G90", "G71", "G70"):
             return
 
