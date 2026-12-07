@@ -304,6 +304,16 @@ def check(
             "detail": "Mode B: per-pad assignment unverified",
             "finding_ids": [],
         }
+        # 缺焊盘级真值：分组到网络名的映射不可核验，显式留痕，不假装通过。
+        _add_finding(
+            code="AMBIGUOUS_NET_MAPPING",
+            detector=_DETECTOR,
+            layer="multi",
+            source_files=_src_files(),
+            nets=[],
+            note="Mode B: 缺 pad-truth，逐焊盘归属未验证；"
+                 "分组到网络名的映射不可核验",
+        )
     else:
         # 4) 唯一映射：一组投出 ≥2 个期望网络名 → 歧义 / 短路。
         ambiguous: List[str] = []
@@ -525,6 +535,10 @@ def check(
         result.verdict = "unsupported"
         result.exit_code = 3
     elif not truth.nets and not truth.pad_truth:
+        result.verdict = "blocked"
+        result.exit_code = 3
+    elif not truth.has_pad_truth:
+        # Mode B：缺焊盘级真值，逐盘归属 / 唯一映射不可核验，不得判 equivalent。
         result.verdict = "blocked"
         result.exit_code = 3
     elif result.blockers > 0 or fail_checks:

@@ -275,6 +275,8 @@ def run(argv: Optional[List[str]] = None) -> int:
     duration_ms = (time.perf_counter() - started) * 1000.0
     notes_extra: List[str] = []
     notes_extra.append(f"diagnostic: {'true' if args.diagnostic else 'false'}")
+    if result.input_mode == "B":
+        notes_extra.append("Mode B: 缺 pad-truth，逐焊盘归属未验证")
     if skipped_files:
         notes_extra.append(
             "skipped non-copper files: " + "; ".join(
@@ -291,6 +293,8 @@ def run(argv: Optional[List[str]] = None) -> int:
     _write("run-manifest.json", manifest, "manifest")
 
     _print_human_table(result, verdict, skipped_files)
+    if result.input_mode == "B":
+        print("Mode B：缺 pad-truth，逐焊盘归属未验证")
     if args.diagnostic:
         _print_diagnostic_report(result, verdict)
     return result.exit_code

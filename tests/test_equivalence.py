@@ -261,5 +261,30 @@ class TestUnsupportedMapping(unittest.TestCase):
         self.assertIn("slot-drill-arc", finding["evidence"]["note"])
 
 
+
+
+class TestModeB(unittest.TestCase):
+    def test_no_pad_truth_degrades_to_blocked(self) -> None:
+        truth = Truth(
+            nets={"CTRL": ["J1.1", "R1.1"], "GND": ["J1.2", "D1.2"]},
+            pin_net={"J1.1": "CTRL", "R1.1": "CTRL",
+                     "J1.2": "GND", "D1.2": "GND"},
+            pad_truth={},
+            has_pad_truth=False,
+        )
+        build = _build([
+            [_ref(1.27, 3.81, 0), _ref(5.3426, 3.81, 1)],
+            [_ref(3.81, 3.81, 2), _ref(8.1001, 3.81, 3)],
+        ])
+        result = equivalence.check(build, truth, VIEW)
+        self.assertEqual(result.input_mode, "B")
+        self.assertEqual(result.verdict, "blocked")
+        self.assertEqual(result.exit_code, 3)
+        self.assertIn("AMBIGUOUS_NET_MAPPING", _codes(result))
+        checks = {c["id"]: c["status"] for c in result.checks}
+        self.assertEqual(checks["pad_net_assignment"], "unverified")
+        self.assertEqual(checks["net_name_unique_mapping"], "unverified")
+
+
 if __name__ == "__main__":
     unittest.main()

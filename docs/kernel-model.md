@@ -262,3 +262,23 @@ W1 不做布尔几何运算。
   Mode B 降级原因同通道。后续若要机器消费该标记，再独立 commit 升 schema
   补 `diagnostic: boolean` 字段。
 - `verdict.json` 不记录 diagnostic：判定结果与标定开关无关。
+
+
+## 7. 2026-12-07 变更：Mode B 端到端降级（T4）
+
+### 7.1 触发与口径
+
+- 未给 `--pad-truth`（且无 `.eprj3` 工程标识）时自动进 Mode B：
+  `input_mode="B"`。
+- `net_name_unique_mapping` / `pad_net_assignment` 两项检查标 `unverified`，
+  不等同于 pass。
+- 产出一条 `AMBIGUOUS_NET_MAPPING` finding 说明缺真值；verdict 不得为
+  `equivalent`，固定 `blocked`、exit 3。
+- `run-manifest.notes` 记降级原因「Mode B: 缺 pad-truth，逐焊盘归属未验证」；
+  stdout 同步打印同一提示。
+
+### 7.2 边界
+
+- Mode B 只降级归属 / 映射核验；计数类检查（pad 总数、网络数、规模分布）
+  仍照实跑，其 fail 不改变 blocked 结论。
+- 有 netlist 无 pad-truth、与两者皆缺都走 blocked/3；区别仅在 finding 证据。

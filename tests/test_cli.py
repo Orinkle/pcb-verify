@@ -67,6 +67,22 @@ class TestBaselineCli(unittest.TestCase):
             out_o = Path(tmp) / "observe"
             self.assertEqual(_run(MUTANTS / "M2_short", out_o, "observe"), 0)
 
+    def test_mode_b_without_pad_truth_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            argv = ["--package", str(FIXTURE), "--truth", str(TRUTH),
+                    "--out", str(out)]
+            self.assertEqual(cli.run(argv), 3)
+            verdict = json.loads(
+                (out / "verdict.json").read_text(encoding="utf-8"))
+            self.assertEqual(verdict["verdict"], "blocked")
+            self.assertEqual(verdict["input_mode"], "B")
+            manifest = json.loads(
+                (out / "run-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("Mode B: 缺 pad-truth", manifest["notes"])
+            checks = {c["id"]: c["status"] for c in verdict["checks"]}
+            self.assertEqual(checks["pad_net_assignment"], "unverified")
+
     def test_non_diagnostic_records_false_in_notes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "run"
