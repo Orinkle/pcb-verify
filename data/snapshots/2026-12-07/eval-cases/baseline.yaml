@@ -1,0 +1,9 @@
+# 合法基线：blink 生产包，五项全 PASS，findings 为空。
+id: baseline
+package: fixtures/blink/out
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: equivalent
+expect_codes: []
+allowed_extra: []

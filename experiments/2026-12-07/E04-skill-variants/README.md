@@ -47,7 +47,7 @@
 - **案例 M1_open_circuit**（正交开路变异体）：
   - 生产包 `fixtures/mutants/M1_open_circuit`；
   - 网表 / 焊盘真值同上（与 `eval/cases/M1_open_circuit.yaml` 一致）。
-- `commit_before`: `0f6d530`；`commit_after`: 见本次提交记录。
+- `commit_before`: `0f6d530`；`commit_after`: `d684348`（E04 记录提交）。
 - L0 运行产物：`runs/2026-12-07/E04/<case>/`（`verdict.json` /
   `findings.json` / `run-manifest.json`）。
 

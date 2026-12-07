@@ -1,0 +1,10 @@
+# M1 正交开路：裁短 CTRL 网络到 R1.1 的垂直走线，端点与焊盘留 >0.02mm 间隙，
+# 断开处不产生任何斜线。实测命中 OPEN_CIRCUIT @ (1.270,3.810)/(5.343,3.810)。
+id: M1_open_circuit
+package: fixtures/mutants/M1_open_circuit
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: not_equivalent
+expect_codes: [OPEN_CIRCUIT]
+allowed_extra: [MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]

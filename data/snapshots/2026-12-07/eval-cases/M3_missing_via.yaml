@@ -1,0 +1,10 @@
+# M3 缺钻孔：删除 (3.810,2.032) 处的钻孔命中，保留顶层 / 底层过孔闪片，
+# 制造「同点多层闪片但无钻孔」形态。实测命中 MISSING_VIA @ (3.810,2.032)。
+id: M3_missing_via
+package: fixtures/mutants/M3_missing_via
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: not_equivalent
+expect_codes: [MISSING_VIA]
+allowed_extra: [OPEN_CIRCUIT, PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]

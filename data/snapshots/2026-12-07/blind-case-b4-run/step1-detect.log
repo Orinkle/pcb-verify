@@ -1,0 +1,9 @@
+lceda CLI 未探测到可用安装。
+
+处置：
+  1. 安装嘉立创EDA专业版桌面客户端 v4.1.70+（国内版 lceda.cn，国际版 easyeda.com）；
+     浏览器版不支持 CLI。本脚本不自动安装客户端。
+  2. 若已安装但不在 PATH：把安装目录写入环境变量 LCEDA_PRO_HOME 后重试。
+  3. 直跑二进制若报 "Cannot find module .../doctor"，请使用清掉
+     ELECTRON_RUN_AS_NODE / LCEDA_RUN_AS_NODE / LCEDA_CLI_CTX / NODE_OPTIONS 的包装器。
+LCEDA_CLI= ok=false reason=cli-not-found

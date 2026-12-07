@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "tool": {
+    "name": "pcb-verify",
+    "version": "0.1.0",
+    "commit": "0328df9"
+  },
+  "kernel": {
+    "stdlib_only": true,
+    "python": "3.14.4"
+  },
+  "policy": {
+    "path": "policy/verify-policy.yml",
+    "sha256": "bea4aae2fb4284344cffee246d98efb2273589f37e5ce53376723a0677fa9f8d",
+    "mode": "observe"
+  },
+  "inputs": [
+    {
+      "role": "gerber",
+      "path": "Gerber_L01.gbr",
+      "sha256": "ef0185249b4a4fcefb7fed981a1f68aa59ef3e5b1b7e11853485742698b3e7a6",
+      "bytes": 9991
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L02.gbr",
+      "sha256": "b6dc9ec863ad73706fc6a2f577b954ebfa2c7d49da8719b45a59038fb2d3216b",
+      "bytes": 2012
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L03.gbr",
+      "sha256": "548555f1995df7ecd98f0528f791d9a5c3e041b8f7f92e991d4de18c9672a98a",
+      "bytes": 50845
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L04.gbr",
+      "sha256": "d016117af1a5bbc7e7342d825d4aa0044d1dcf40ddc3a7a0a353f936c4e10239",
+      "bytes": 514172
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L05.gbr",
+      "sha256": "486873529b35ba6bd41775ff5b99c86ac963bc167c52755887e2b1ac12c44cad",
+      "bytes": 326
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L06.gbr",
+      "sha256": "0d386ffc82bc7bd7600a0003b6501ff22d9913ed5fbbe3d4bb51040aa98c0155",
+      "bytes": 25635
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L07.gbr",
+      "sha256": "a8d540a3044c33163084cd45f27fb1c0e09d9fe5d0bb46f1454d451fa5791bd0",
+      "bytes": 17723
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L08.gbr",
+      "sha256": "be0b243e8a98bc8688a188b9046d1236a54477dec90f795e4bec573437ddefae",
+      "bytes": 465915
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L09.gbr",
+      "sha256": "8bd31d9f5e51154782d03c543ae327fafa5acb9c381a4fa5befaf471d5ff2477",
+      "bytes": 420729
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L10.gbr",
+      "sha256": "15a47580fdbdf229dd2f7b0e8b4eab7d08cb68365924b476e0e1a413038082c2",
+      "bytes": 105
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L11.gbr",
+      "sha256": "e2bf8abf2abd9e27b1b59517d629a8d0865909c9d95fd7a18e1e49b81f2e663d",
+      "bytes": 14251
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L12.gbr",
+      "sha256": "7b4699e9fa35157bde9fdf204012ea7396500cc8a7f4e977741dc84b9b523304",
+      "bytes": 126694
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L13.gbr",
+      "sha256": "238660aa48cfe863651afc922b17e04d0f5349ab3478cf84348903213d969a3f",
+      "bytes": 472957
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L14.gbr",
+      "sha256": "eab36649e5bf036fd536528c134e456ed88250e4e8a1681d05106917655ac50d",
+      "bytes": 3860
+    },
+    {
+      "role": "gerber",
+      "path": "Gerber_L15.gbr",
+      "sha256": "305c46571c945d9722c48f83e6f859c224f466fc73672958dd5a7eaa4068b5bb",
+      "bytes": 50906
+    },
+    {
+      "role": "policy",
+      "path": "policy/verify-policy.yml",
+      "sha256": "bea4aae2fb4284344cffee246d98efb2273589f37e5ce53376723a0677fa9f8d",
+      "bytes": 6489
+    }
+  ],
+  "command": [
+    "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/skill/kernel/cli.py",
+    "--package",
+    "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/package",
+    "--out",
+    "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/run"
+  ],
+  "cwd": "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/skill",
+  "started_at": "2026-12-07T16:01:02",
+  "finished_at": "2026-12-07T16:01:11",
+  "duration_ms": 9554.525,
+  "peak_rss_mb": 31.719,
+  "exit_code": 3,
+  "input_mode": "B",
+  "llm": null,
+  "outputs": {
+    "findings": "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/run/findings.json",
+    "verdict": "/home/user/WorkBuddy/JLC/pcb-verify/out/blind/case-b4/run/verdict.json"
+  },
+  "host": {
+    "os": "Linux",
+    "arch": "x86_64"
+  },
+  "notes": "diagnostic: false; Mode B: 缺 pad-truth，逐焊盘归属未验证; skipped non-copper files: Gerber_L01.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L02.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L03.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L05.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L06.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L07.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L08.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L10.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L11.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L14.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction); Gerber_L15.gbr (non-copper layer (mask/silkscreen/paste/legend/outline/drawing/document); excluded from net reconstruction)"
+}

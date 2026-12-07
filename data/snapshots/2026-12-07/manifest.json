@@ -1,0 +1,585 @@
+{
+  "snapshot": "2026-12-07",
+  "created_at": "2026-12-07T17:34:17+08:00",
+  "head": "ba2657a",
+  "note": "只读基线；之后任何实验不得修改本快照内容。需要新数据只能新增 data/snapshots/<date>/。",
+  "file_count": 96,
+  "files": [
+    {
+      "path": "blind-case-b4-run/findings.json",
+      "bytes": 276918,
+      "sha256": "bc844b5f9667a6414f1c4078e3927e185c40613310a0e7dc72e9856f9315b958",
+      "mtime": 1796630471.556096
+    },
+    {
+      "path": "blind-case-b4-run/notes.md",
+      "bytes": 9595,
+      "sha256": "1a326bf874ebfa369971f664e8a9c455ca7e9c34ce65026c58764142ab5a2622",
+      "mtime": 1796630764.226348
+    },
+    {
+      "path": "blind-case-b4-run/run-manifest.json",
+      "bytes": 5416,
+      "sha256": "46d4119ce5a57d34e6b05b2b3975b3ad26449b6058cb12b9290b07993d3414a0",
+      "mtime": 1796630471.562842
+    },
+    {
+      "path": "blind-case-b4-run/step1-detect.log",
+      "bytes": 534,
+      "sha256": "f6e1dbc5ab11130dea7fcfd8897e5cf8b72736fd1a5aa3167ffa130474a50bd6",
+      "mtime": 1796630461.913173
+    },
+    {
+      "path": "blind-case-b4-run/step3-kernel.log",
+      "bytes": 42792,
+      "sha256": "c0ef6a2b8295a9ab44c18c22eccbd78bf7a509489b54bfd67dd09611e6e0ffa0",
+      "mtime": 1796630471.562842
+    },
+    {
+      "path": "blind-case-b4-run/timing.txt",
+      "bytes": 43737,
+      "sha256": "a4cc977dcf19e432388254f7cba6fcc7708e0768181d409abb07f3b8cc5b28f8",
+      "mtime": 1796630471.576096
+    },
+    {
+      "path": "blind-case-b4-run/verdict.json",
+      "bytes": 4362,
+      "sha256": "ed78fb24c6b06edd56b42de6c6ec936c1dee6ac2af11a54220c3662c43ab2588",
+      "mtime": 1796630471.558107
+    },
+    {
+      "path": "docs/2026-12-07-dod.md",
+      "bytes": 4799,
+      "sha256": "c9799f6f1badee6802c1ddb23328d5f97e3771843503752c9de052b5da893a96",
+      "mtime": 1796631108.431775
+    },
+    {
+      "path": "docs/SKILL.md",
+      "bytes": 9001,
+      "sha256": "376e2b25efe5f41c9aa08ec220bae240607008000d8c75b092b74129f803f7aa",
+      "mtime": 1796382151.223568
+    },
+    {
+      "path": "docs/blind-test.md",
+      "bytes": 7662,
+      "sha256": "28e713b27b0fd7611ad74361797bee54544526803a2c4ef2e9ac8eea4d5a82ab",
+      "mtime": 1796630486.472025
+    },
+    {
+      "path": "docs/kernel-model.md",
+      "bytes": 17118,
+      "sha256": "1cb654ac0b538260228570cf045b9d4f1aa95a3a28bba439881a3a65e39cb1b7",
+      "mtime": 1796630074.471177
+    },
+    {
+      "path": "docs/plans/2026-12-07-optimization-plan.md",
+      "bytes": 10589,
+      "sha256": "a9e56ca7c9760c32924d2ec9f88bcf8513fa5120a1eba3df419c1fd1e218a143",
+      "mtime": 1796635837.354598
+    },
+    {
+      "path": "eval-cases/M1_open_circuit.yaml",
+      "bytes": 489,
+      "sha256": "ed7f3bd2b5a68f11f1e2c2e8d1cf87d1ef0a03f47d0b820ce217a87cfb801c2f",
+      "mtime": 1796380832.480486
+    },
+    {
+      "path": "eval-cases/M2_short.yaml",
+      "bytes": 540,
+      "sha256": "2b05b04f5ea1b55d3c2529bacdcc3d7587fe140ac17bbdd644f044fb396b2b67",
+      "mtime": 1796380832.475733
+    },
+    {
+      "path": "eval-cases/M3_missing_via.yaml",
+      "bytes": 517,
+      "sha256": "7d1affd83e37087ae6d83430a7b836e7c11a640ae5b7888b8f6f12349361a3d2",
+      "mtime": 1796380832.469656
+    },
+    {
+      "path": "eval-cases/M4_missing_pad.yaml",
+      "bytes": 432,
+      "sha256": "27989152655b22a3d61562e159fc324f892fd570d27ebb807965db8af1701601",
+      "mtime": 1796380832.471953
+    },
+    {
+      "path": "eval-cases/baseline.yaml",
+      "bytes": 267,
+      "sha256": "d9d09ca8bd7dd78d5401f294893dc6af90a001cc7059fc2090be83e3537cb18b",
+      "mtime": 1796380832.478119
+    },
+    {
+      "path": "fixtures/README.md",
+      "bytes": 1531,
+      "sha256": "833f8358784d7b1b4bede368cc2b0beca94b95b97830f1b18c6e875698cf9b4c",
+      "mtime": 1796380924.31617
+    },
+    {
+      "path": "fixtures/blink/README.md",
+      "bytes": 509,
+      "sha256": "974c90614b78a1892c58c392ed305d59d36a1c94dd9282e6c5f89a4b5c9a5a3e",
+      "mtime": 1796382647.84512
+    },
+    {
+      "path": "fixtures/blink/blink.eprj3",
+      "bytes": 1698,
+      "sha256": "75940323d73ac19034f9d905108005da4596f4cbd0d4594612d82c1801d2e12f",
+      "mtime": 1796382378.028873
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Drill_PTH_Through.DRL",
+      "bytes": 224,
+      "sha256": "5675a61fb0e98d3bc96b736603cbd3004bed321c90f85ea960c2934a4286d7b5",
+      "mtime": 1796368243.730637
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Drill_PTH_Through_Via.DRL",
+      "bytes": 228,
+      "sha256": "e656798470c85842bc10518362ce7ae844334ebf7bc8573b125fe9825086456d",
+      "mtime": 1796368243.730696
+    },
+    {
+      "path": "fixtures/blink/out/gerber/FlyingProbeTesting.json",
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0",
+      "mtime": 1796368243.730758
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_BoardOutlineLayer.GKO",
+      "bytes": 740,
+      "sha256": "10ce5b156fb47965295ef2a9c382b925f8d9619c23f14ea1525c04a37577f52a",
+      "mtime": 1796368243.730405
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_BottomLayer.GBL",
+      "bytes": 796,
+      "sha256": "ec589d837a107188f885e2210a7bcd6ff8b1abd50a7d44a3a704ee3961472e41",
+      "mtime": 1796368243.729289
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_BottomSilkscreenLayer.GBO",
+      "bytes": 631,
+      "sha256": "39a16d78cff741e104e09e70d7374d959b5aecddc53d60511a5f14adb9c1b4db",
+      "mtime": 1796368243.72942
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_BottomSolderMaskLayer.GBS",
+      "bytes": 631,
+      "sha256": "52d4463f448b0240b28d0560e54886bcd803236837629c639a221fb1e28479ba",
+      "mtime": 1796368243.729501
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_DrillDrawingLayer.GDD",
+      "bytes": 28774,
+      "sha256": "2350211ce48a0a8af22e144cbf204f7f5873668ae2ccb18df33375d146493f16",
+      "mtime": 1796368243.73057
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_TopLayer.GTL",
+      "bytes": 1272,
+      "sha256": "057e7f3624e1e8a8feff650cb3cc52cb07b2f94e7709a5a974ac006798936c37",
+      "mtime": 1796368243.728678
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_TopPasteMaskLayer.GTP",
+      "bytes": 1401,
+      "sha256": "997b93a4d8f8ac615c78f6676198e500a6ffcf751eb53cd9da640266e689ce0e",
+      "mtime": 1796368243.729577
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_TopSilkscreenLayer.GTO",
+      "bytes": 2093,
+      "sha256": "5a64db54b3a30904cb8439b6186f61b07b53e99cdf216375429f01c3dc3f8455",
+      "mtime": 1796368243.72936
+    },
+    {
+      "path": "fixtures/blink/out/gerber/Gerber_TopSolderMaskLayer.GTS",
+      "bytes": 1176,
+      "sha256": "f993dd027c95b6a459a3691e0b2b3b3eb6fbee9c0d9e959d33ff87e96cc9eb39",
+      "mtime": 1796368243.729465
+    },
+    {
+      "path": "fixtures/blink/out/gerber/PCB下单必读.txt",
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59",
+      "mtime": 1796368243.730801
+    },
+    {
+      "path": "fixtures/blink/out/netlist.net",
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099",
+      "mtime": 1796368226.905724
+    },
+    {
+      "path": "fixtures/blink/pad-truth.json",
+      "bytes": 841,
+      "sha256": "87f9d6ab0972128e1fc3ffee1a9a72a3cee607eb20bf635c747c68821a6e87c2",
+      "mtime": 1796368467.163036
+    },
+    {
+      "path": "fixtures/blink/pcb/PCB1.epcb2",
+      "bytes": 83115,
+      "sha256": "956bdcb434a181056a588d8fd72e3e45c8834c782bf8b257d5285a065d79cf79",
+      "mtime": 1796368157.528895
+    },
+    {
+      "path": "fixtures/blink/sch/Schematic1/P1.esch2",
+      "bytes": 95751,
+      "sha256": "72154d1f09863e3c8934d0704ba4fb685c0d9bb6d7e63e9da59b577fbf2ed8c7",
+      "mtime": 1796368157.512895
+    },
+    {
+      "path": "fixtures/blink/sch/Schematic1/Schematic1.ecfg",
+      "bytes": 304,
+      "sha256": "9b3d2284ceb1ba756a599a379e0c0b20101d7c1eda4193432530085d12272940",
+      "mtime": 1796368231.668868
+    },
+    {
+      "path": "fixtures/blink/sch/Schematic1/Schematic1.evar",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mtime": 1796368157.504895
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Drill_PTH_Through.DRL",
+      "bytes": 224,
+      "sha256": "5675a61fb0e98d3bc96b736603cbd3004bed321c90f85ea960c2934a4286d7b5",
+      "mtime": 1796368243.730637
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Drill_PTH_Through_Via.DRL",
+      "bytes": 228,
+      "sha256": "e656798470c85842bc10518362ce7ae844334ebf7bc8573b125fe9825086456d",
+      "mtime": 1796368243.730696
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/FlyingProbeTesting.json",
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0",
+      "mtime": 1796368243.730758
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_BoardOutlineLayer.GKO",
+      "bytes": 740,
+      "sha256": "10ce5b156fb47965295ef2a9c382b925f8d9619c23f14ea1525c04a37577f52a",
+      "mtime": 1796368243.730405
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_BottomLayer.GBL",
+      "bytes": 796,
+      "sha256": "ec589d837a107188f885e2210a7bcd6ff8b1abd50a7d44a3a704ee3961472e41",
+      "mtime": 1796368243.729289
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_BottomSilkscreenLayer.GBO",
+      "bytes": 631,
+      "sha256": "39a16d78cff741e104e09e70d7374d959b5aecddc53d60511a5f14adb9c1b4db",
+      "mtime": 1796368243.72942
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_BottomSolderMaskLayer.GBS",
+      "bytes": 631,
+      "sha256": "52d4463f448b0240b28d0560e54886bcd803236837629c639a221fb1e28479ba",
+      "mtime": 1796368243.729501
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_DrillDrawingLayer.GDD",
+      "bytes": 28774,
+      "sha256": "2350211ce48a0a8af22e144cbf204f7f5873668ae2ccb18df33375d146493f16",
+      "mtime": 1796368243.73057
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_TopLayer.GTL",
+      "bytes": 1272,
+      "sha256": "e334440cbf88b528340c8738bf16d3307ec36279934519c29fe5fe9ff89ccd96",
+      "mtime": 1796380566.116498
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_TopPasteMaskLayer.GTP",
+      "bytes": 1401,
+      "sha256": "997b93a4d8f8ac615c78f6676198e500a6ffcf751eb53cd9da640266e689ce0e",
+      "mtime": 1796368243.729577
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_TopSilkscreenLayer.GTO",
+      "bytes": 2093,
+      "sha256": "5a64db54b3a30904cb8439b6186f61b07b53e99cdf216375429f01c3dc3f8455",
+      "mtime": 1796368243.72936
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/Gerber_TopSolderMaskLayer.GTS",
+      "bytes": 1176,
+      "sha256": "f993dd027c95b6a459a3691e0b2b3b3eb6fbee9c0d9e959d33ff87e96cc9eb39",
+      "mtime": 1796368243.729465
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/gerber/PCB下单必读.txt",
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59",
+      "mtime": 1796368243.730801
+    },
+    {
+      "path": "fixtures/mutants/M1_open_circuit/netlist.net",
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099",
+      "mtime": 1796368226.905724
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Drill_PTH_Through.DRL",
+      "bytes": 224,
+      "sha256": "5675a61fb0e98d3bc96b736603cbd3004bed321c90f85ea960c2934a4286d7b5",
+      "mtime": 1796368243.730637
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Drill_PTH_Through_Via.DRL",
+      "bytes": 228,
+      "sha256": "e656798470c85842bc10518362ce7ae844334ebf7bc8573b125fe9825086456d",
+      "mtime": 1796368243.730696
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/FlyingProbeTesting.json",
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0",
+      "mtime": 1796368243.730758
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_BoardOutlineLayer.GKO",
+      "bytes": 740,
+      "sha256": "10ce5b156fb47965295ef2a9c382b925f8d9619c23f14ea1525c04a37577f52a",
+      "mtime": 1796368243.730405
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_BottomLayer.GBL",
+      "bytes": 796,
+      "sha256": "ec589d837a107188f885e2210a7bcd6ff8b1abd50a7d44a3a704ee3961472e41",
+      "mtime": 1796368243.729289
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_BottomSilkscreenLayer.GBO",
+      "bytes": 631,
+      "sha256": "39a16d78cff741e104e09e70d7374d959b5aecddc53d60511a5f14adb9c1b4db",
+      "mtime": 1796368243.72942
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_BottomSolderMaskLayer.GBS",
+      "bytes": 631,
+      "sha256": "52d4463f448b0240b28d0560e54886bcd803236837629c639a221fb1e28479ba",
+      "mtime": 1796368243.729501
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_DrillDrawingLayer.GDD",
+      "bytes": 28774,
+      "sha256": "2350211ce48a0a8af22e144cbf204f7f5873668ae2ccb18df33375d146493f16",
+      "mtime": 1796368243.73057
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_TopLayer.GTL",
+      "bytes": 1316,
+      "sha256": "a84224a11df24b28c1ab22f626e037ffb0ce15d24a82f5d920ed43128c6c0726",
+      "mtime": 1796380566.118035
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_TopPasteMaskLayer.GTP",
+      "bytes": 1401,
+      "sha256": "997b93a4d8f8ac615c78f6676198e500a6ffcf751eb53cd9da640266e689ce0e",
+      "mtime": 1796368243.729577
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_TopSilkscreenLayer.GTO",
+      "bytes": 2093,
+      "sha256": "5a64db54b3a30904cb8439b6186f61b07b53e99cdf216375429f01c3dc3f8455",
+      "mtime": 1796368243.72936
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/Gerber_TopSolderMaskLayer.GTS",
+      "bytes": 1176,
+      "sha256": "f993dd027c95b6a459a3691e0b2b3b3eb6fbee9c0d9e959d33ff87e96cc9eb39",
+      "mtime": 1796368243.729465
+    },
+    {
+      "path": "fixtures/mutants/M2_short/gerber/PCB下单必读.txt",
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59",
+      "mtime": 1796368243.730801
+    },
+    {
+      "path": "fixtures/mutants/M2_short/netlist.net",
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099",
+      "mtime": 1796368226.905724
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Drill_PTH_Through.DRL",
+      "bytes": 212,
+      "sha256": "c2ba51b6ce5734ecaa229b53654749a6f04d0137e615e75385cc6cebc39a547e",
+      "mtime": 1796380566.121079
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Drill_PTH_Through_Via.DRL",
+      "bytes": 216,
+      "sha256": "636e366648e1facef966fa9ee7b069a3a00f5304569d13b4a4698a401d0e5270",
+      "mtime": 1796380566.12114
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/FlyingProbeTesting.json",
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0",
+      "mtime": 1796368243.730758
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_BoardOutlineLayer.GKO",
+      "bytes": 740,
+      "sha256": "10ce5b156fb47965295ef2a9c382b925f8d9619c23f14ea1525c04a37577f52a",
+      "mtime": 1796368243.730405
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_BottomLayer.GBL",
+      "bytes": 796,
+      "sha256": "ec589d837a107188f885e2210a7bcd6ff8b1abd50a7d44a3a704ee3961472e41",
+      "mtime": 1796368243.729289
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_BottomSilkscreenLayer.GBO",
+      "bytes": 631,
+      "sha256": "39a16d78cff741e104e09e70d7374d959b5aecddc53d60511a5f14adb9c1b4db",
+      "mtime": 1796368243.72942
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_BottomSolderMaskLayer.GBS",
+      "bytes": 631,
+      "sha256": "52d4463f448b0240b28d0560e54886bcd803236837629c639a221fb1e28479ba",
+      "mtime": 1796368243.729501
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_DrillDrawingLayer.GDD",
+      "bytes": 28774,
+      "sha256": "2350211ce48a0a8af22e144cbf204f7f5873668ae2ccb18df33375d146493f16",
+      "mtime": 1796368243.73057
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_TopLayer.GTL",
+      "bytes": 1272,
+      "sha256": "057e7f3624e1e8a8feff650cb3cc52cb07b2f94e7709a5a974ac006798936c37",
+      "mtime": 1796368243.728678
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_TopPasteMaskLayer.GTP",
+      "bytes": 1401,
+      "sha256": "997b93a4d8f8ac615c78f6676198e500a6ffcf751eb53cd9da640266e689ce0e",
+      "mtime": 1796368243.729577
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_TopSilkscreenLayer.GTO",
+      "bytes": 2093,
+      "sha256": "5a64db54b3a30904cb8439b6186f61b07b53e99cdf216375429f01c3dc3f8455",
+      "mtime": 1796368243.72936
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/Gerber_TopSolderMaskLayer.GTS",
+      "bytes": 1176,
+      "sha256": "f993dd027c95b6a459a3691e0b2b3b3eb6fbee9c0d9e959d33ff87e96cc9eb39",
+      "mtime": 1796368243.729465
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/gerber/PCB下单必读.txt",
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59",
+      "mtime": 1796368243.730801
+    },
+    {
+      "path": "fixtures/mutants/M3_missing_via/netlist.net",
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099",
+      "mtime": 1796368226.905724
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Drill_PTH_Through.DRL",
+      "bytes": 224,
+      "sha256": "5675a61fb0e98d3bc96b736603cbd3004bed321c90f85ea960c2934a4286d7b5",
+      "mtime": 1796368243.730637
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Drill_PTH_Through_Via.DRL",
+      "bytes": 228,
+      "sha256": "e656798470c85842bc10518362ce7ae844334ebf7bc8573b125fe9825086456d",
+      "mtime": 1796368243.730696
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/FlyingProbeTesting.json",
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0",
+      "mtime": 1796368243.730758
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_BoardOutlineLayer.GKO",
+      "bytes": 740,
+      "sha256": "10ce5b156fb47965295ef2a9c382b925f8d9619c23f14ea1525c04a37577f52a",
+      "mtime": 1796368243.730405
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_BottomLayer.GBL",
+      "bytes": 796,
+      "sha256": "ec589d837a107188f885e2210a7bcd6ff8b1abd50a7d44a3a704ee3961472e41",
+      "mtime": 1796368243.729289
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_BottomSilkscreenLayer.GBO",
+      "bytes": 631,
+      "sha256": "39a16d78cff741e104e09e70d7374d959b5aecddc53d60511a5f14adb9c1b4db",
+      "mtime": 1796368243.72942
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_BottomSolderMaskLayer.GBS",
+      "bytes": 631,
+      "sha256": "52d4463f448b0240b28d0560e54886bcd803236837629c639a221fb1e28479ba",
+      "mtime": 1796368243.729501
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_DrillDrawingLayer.GDD",
+      "bytes": 28774,
+      "sha256": "2350211ce48a0a8af22e144cbf204f7f5873668ae2ccb18df33375d146493f16",
+      "mtime": 1796368243.73057
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_TopLayer.GTL",
+      "bytes": 1250,
+      "sha256": "723ae343c3849106d7dc9ff0e3845c594cab59ece6d3a51f19fe6869734b7d78",
+      "mtime": 1796380566.121817
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_TopPasteMaskLayer.GTP",
+      "bytes": 1401,
+      "sha256": "997b93a4d8f8ac615c78f6676198e500a6ffcf751eb53cd9da640266e689ce0e",
+      "mtime": 1796368243.729577
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_TopSilkscreenLayer.GTO",
+      "bytes": 2093,
+      "sha256": "5a64db54b3a30904cb8439b6186f61b07b53e99cdf216375429f01c3dc3f8455",
+      "mtime": 1796368243.72936
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/Gerber_TopSolderMaskLayer.GTS",
+      "bytes": 1176,
+      "sha256": "f993dd027c95b6a459a3691e0b2b3b3eb6fbee9c0d9e959d33ff87e96cc9eb39",
+      "mtime": 1796368243.729465
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/gerber/PCB下单必读.txt",
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59",
+      "mtime": 1796368243.730801
+    },
+    {
+      "path": "fixtures/mutants/M4_missing_pad/netlist.net",
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099",
+      "mtime": 1796368226.905724
+    },
+    {
+      "path": "fixtures/mutants/README.md",
+      "bytes": 3781,
+      "sha256": "0fe8ba4ab317325dbb380780ddae29367cdea4e46156072077aa3c71a23c5a02",
+      "mtime": 1796380924.319059
+    }
+  ]
+}
