@@ -18,7 +18,7 @@ VIEW = {
         {"codes": ["OPEN_CIRCUIT", "SHORT_CIRCUIT", "MISSING_VIA", "MISSING_PAD",
                    "PAD_COUNT_MISMATCH", "MULTI_PIN_NET_COUNT_MISMATCH",
                    "NET_SIZE_DISTRIBUTION_MISMATCH", "AMBIGUOUS_NET_MAPPING",
-                   "PAD_NET_ASSIGNMENT_MISMATCH", "INTERNAL_ERROR"], "floor": "blocker"},
+                   "PAD_NET_ASSIGNMENT_MISMATCH", "PAD_TRUTH_COVERAGE", "INTERNAL_ERROR"], "floor": "blocker"},
         {"codes": ["NON_ORTHOGONAL_TRACK", "DANGLING_TRACK"], "floor": "important"},
         {"codes": ["UNRESOLVED_APERTURE", "DRILL_HIT_UNMATCHED",
                    "DRILL_FEATURE_UNSUPPORTED",
@@ -244,7 +244,7 @@ class TestUnsupportedMapping(unittest.TestCase):
         self.assertEqual(result.verdict, "unsupported")
         self.assertEqual(result.exit_code, 3)
         # 五项检查照常跑完，不提前 return。
-        self.assertEqual(len(result.checks), 5)
+        self.assertEqual(len(result.checks), 6)
         finding = next(f for f in result.findings
                        if f["code"] == "DRILL_FEATURE_UNSUPPORTED")
         self.assertEqual(finding["severity"], "blocker")

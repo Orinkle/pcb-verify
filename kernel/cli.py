@@ -212,10 +212,22 @@ def run(argv: Optional[List[str]] = None) -> int:
     nets: Dict[str, List[str]] = {}
     pin_net: Dict[str, str] = {}
     pad_truth: Dict[str, tuple] = {}
+    pad_truth_declared: Optional[int] = None
+    pad_truth_source: Optional[str] = None
     if args.truth and os.path.exists(args.truth):
         nets, pin_net = package.load_netlist(args.truth)
     if args.pad_truth and os.path.exists(args.pad_truth):
         pad_truth = package.load_pad_truth(args.pad_truth)
+        pad_truth_source = os.path.basename(args.pad_truth)
+        try:
+            with open(args.pad_truth, encoding="utf-8",
+                      errors="replace") as fh:
+                _pt_raw = json.load(fh)
+            _declared = _pt_raw.get("padCount")
+            if _declared is not None:
+                pad_truth_declared = int(_declared)
+        except (OSError, ValueError, TypeError, AttributeError):
+            pad_truth_declared = None
 
     no_net = package.classify_no_net(pad_truth, pin_net)
     truth = Truth(
@@ -224,6 +236,8 @@ def run(argv: Optional[List[str]] = None) -> int:
         pad_truth=pad_truth,
         no_net_pins=no_net,
         has_pad_truth=bool(pad_truth),
+        pad_truth_declared=pad_truth_declared,
+        pad_truth_source=pad_truth_source,
     )
 
     build = connectivity.build(pkg, tolerance=policy.tolerance)
@@ -277,6 +291,10 @@ def run(argv: Optional[List[str]] = None) -> int:
     notes_extra.append(f"diagnostic: {'true' if args.diagnostic else 'false'}")
     if result.input_mode == "B":
         notes_extra.append("Mode B: 缺 pad-truth，逐焊盘归属未验证")
+    cov = getattr(result, "pad_truth_coverage", None)
+    if cov and truth.has_pad_truth:
+        notes_extra.append(
+            f"pad_truth_coverage={cov['actual']}/{cov['declared']}")
     if getattr(result, "guardrail", None):
         g = result.guardrail
         notes_extra.append(

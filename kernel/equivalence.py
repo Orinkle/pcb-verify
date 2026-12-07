@@ -43,6 +43,9 @@ class Truth:
     - ``pad_truth``: ``ref.pin`` -> ``(net, x_mm, y_mm)``（焊盘级真值）。
     - ``no_net_pins``: 无网络焊盘（机械孔 / 测试点 / 安装孔）。
     - ``has_pad_truth``: 是否带焊盘级坐标真值（Mode A 为 True）。
+    - ``pad_truth_declared``: pad-truth 文件声明的焊盘总数（``padCount``）；
+      文件未声明时为 None，判定侧按实际条数兜底。
+    - ``pad_truth_source``: pad-truth 来源文件名（证据留痕用）。
     """
 
     nets: Dict[str, List[str]] = field(default_factory=dict)
@@ -50,6 +53,8 @@ class Truth:
     pad_truth: Dict[str, Tuple[str, float, float]] = field(default_factory=dict)
     no_net_pins: Set[str] = field(default_factory=set)
     has_pad_truth: bool = False
+    pad_truth_declared: Optional[int] = None
+    pad_truth_source: Optional[str] = None
 
 
 @dataclass
@@ -65,6 +70,7 @@ class EquivalenceResult:
     unsupported: List[str] = field(default_factory=list)
     input_mode: str = "B"
     guardrail: Optional[Dict[str, Any]] = None
+    pad_truth_coverage: Optional[Dict[str, Any]] = None
 
 
 def _floor_for(code: str, severity_floor: List[Dict[str, Any]]) -> str:
@@ -345,6 +351,56 @@ def check(
             layer="multi",
             source_files=_src_files(),
             counts={"expected": truth_dist, "rebuilt": rebuilt_dist},
+        )
+
+    # ------------------------------------------------------------------
+    # pad-truth 覆盖率：声明全板 / 实际样本条数比对
+    # ------------------------------------------------------------------
+    actual_pads = len(truth.pad_truth)
+    declared = truth.pad_truth_declared
+    if declared is None:
+        declared = actual_pads
+    coverage_ratio = (actual_pads / declared) if declared > 0 else None
+    if not truth.has_pad_truth:
+        cov_status = "unverified"
+        cov_detail = "no pad-truth to compare"
+    elif coverage_ratio is None:
+        cov_status = "unverified"
+        cov_detail = "pad-truth declares 0 pads; coverage unverified"
+    elif coverage_ratio >= 0.99:
+        cov_status, cov_detail = "pass", f"OK {actual_pads}/{declared}"
+    else:
+        cov_status = "fail"
+        cov_detail = (f"coverage {actual_pads}/{declared} = "
+                      f"{coverage_ratio:.4f} < 0.99")
+    checks["pad_truth_coverage"] = {
+        "id": "pad_truth_coverage",
+        "status": cov_status,
+        "expected": declared,
+        "rebuilt": actual_pads,
+        "detail": cov_detail,
+        "finding_ids": [],
+    }
+    result.pad_truth_coverage = {
+        "declared": declared,
+        "actual": actual_pads,
+        "ratio": coverage_ratio,
+        "source": truth.pad_truth_source,
+    }
+    if (truth.has_pad_truth and coverage_ratio is not None
+            and coverage_ratio < 0.99):
+        cov_src = ([truth.pad_truth_source] if truth.pad_truth_source
+                   else _src_files())
+        _add_finding(
+            code="PAD_TRUTH_COVERAGE",
+            detector=_DETECTOR,
+            layer="multi",
+            source_files=cov_src,
+            counts={"declared": declared, "actual": actual_pads,
+                    "ratio": round(coverage_ratio, 6)},
+            note=(f"pad-truth covers {actual_pads}/{declared} pads "
+                  f"(ratio {coverage_ratio:.4f}); Mode A conclusion "
+                  "cannot be treated as board-wide coverage"),
         )
 
     # ------------------------------------------------------------------
