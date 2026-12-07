@@ -17,6 +17,23 @@ PAD_TRUTH = REPO_ROOT / "fixtures" / "blink" / "pad-truth.json"
 MUTANTS = REPO_ROOT / "fixtures" / "mutants"
 
 
+_PASTE_GERBER = """%FSLAX45Y45*%
+%MOMM*%
+%TF.FileFunction,Paste,TopSide*%
+%ADD10C,0.5*%
+G01X10000Y10000D03*
+M02*
+"""
+
+_PROFILE_GERBER = """%FSLAX45Y45*%
+%MOMM*%
+%TF.FileFunction,Profile,NP*%
+%ADD10C,0.5*%
+G01X10000Y10000D03*
+M02*
+"""
+
+
 def _run(package: Path, out: Path, mode: str | None = None) -> int:
     argv = ["--package", str(package), "--truth", str(TRUTH),
             "--pad-truth", str(PAD_TRUTH), "--out", str(out)]
@@ -104,6 +121,42 @@ class TestBaselineCli(unittest.TestCase):
             manifest = json.loads(
                 (out / "run-manifest.json").read_text(encoding="utf-8"))
             self.assertIn("diagnostic: true", manifest["notes"])
+
+
+    def test_empty_parse_blocked_counts_unverified(self) -> None:
+        # T5 护栏：只有钢网 / 板框层的空包，重建侧为 0，计数检查不得判 pass，
+        # verdict blocked、exit 3、计数 unverified，护栏 finding 留痕。
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "pkg"
+            pkg.mkdir()
+            (pkg / "P01.gbr").write_text(
+                _PASTE_GERBER, encoding="utf-8", newline="\n")
+            (pkg / "O01.gbr").write_text(
+                _PROFILE_GERBER, encoding="utf-8", newline="\n")
+            manifest = {"files": [
+                {"name": "P01.gbr", "role": "other", "kind": "gerber"},
+                {"name": "O01.gbr", "role": "other", "kind": "gerber"},
+            ]}
+            (pkg / "manifest.json").write_text(
+                json.dumps(manifest), encoding="utf-8", newline="\n")
+            out = Path(tmp) / "run"
+            argv = ["--package", str(pkg), "--truth", str(TRUTH),
+                    "--pad-truth", str(PAD_TRUTH), "--out", str(out)]
+            self.assertEqual(cli.run(argv), 3)
+            verdict = json.loads(
+                (out / "verdict.json").read_text(encoding="utf-8"))
+            self.assertEqual(verdict["verdict"], "blocked")
+            self.assertEqual(verdict["exit_code"], 3)
+            checks = {c["id"]: c["status"] for c in verdict["checks"]}
+            for cid in ("pad_count", "multi_pin_net_count",
+                        "net_size_distribution"):
+                self.assertEqual(checks[cid], "unverified", cid)
+            doc = json.loads(
+                (out / "findings.json").read_text(encoding="utf-8"))
+            self.assertIn("INTERNAL_ERROR", {f["code"] for f in doc})
+            manifest_doc = json.loads(
+                (out / "run-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("empty-parse guardrail", manifest_doc["notes"])
 
 
 class TestReportShell(unittest.TestCase):

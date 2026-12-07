@@ -64,6 +64,7 @@ class EquivalenceResult:
     no_net_pads: int = 0
     unsupported: List[str] = field(default_factory=list)
     input_mode: str = "B"
+    guardrail: Optional[Dict[str, Any]] = None
 
 
 def _floor_for(code: str, severity_floor: List[Dict[str, Any]]) -> str:
@@ -133,6 +134,15 @@ def check(
 
     drills = _drill_locations(build)
     all_refs = _all_refs(build)
+
+    copper_count = len(getattr(build, "copper_layers", []))
+    rebuilt_pads_total = len(all_refs)
+    raw_gerber = (len(getattr(package, "raw_gerber_files", []) or [])
+                  if package is not None else 0)
+    # 空解析护栏：包里有层文件，却解析出 0 铜层 / 0 焊盘，说明包被误路由或
+    # 全是非铜层，重建侧为空。此时计数检查不得给 pass（0==0 不算通过）。
+    empty_parse = raw_gerber > 0 and (
+        copper_count == 0 or rebuilt_pads_total == 0)
 
     # ------------------------------------------------------------------
     # 真值焊盘 -> 重建分组映射
@@ -216,6 +226,26 @@ def check(
                 counts={"feature": feature, "line": marker.get("line")},
             )
 
+    # 空解析护栏：重建侧为空，显式阻塞并留痕，不允许计数检查 0==0 判 pass。
+    if empty_parse:
+        result.guardrail = {
+            "reason": "empty_parse",
+            "gerber_files": raw_gerber,
+            "copper_layers": copper_count,
+            "rebuilt_pads": rebuilt_pads_total,
+        }
+        _add_finding(
+            code="INTERNAL_ERROR",
+            detector=_DETECTOR,
+            layer="multi",
+            source_files=_src_files(),
+            counts={"gerber_files": raw_gerber,
+                    "copper_layers": copper_count,
+                    "rebuilt_pads": rebuilt_pads_total},
+            note="empty parse guardrail: package yielded 0 copper layer(s) "
+                 "and 0 rebuilt pad(s); count checks unverified, verdict blocked",
+        )
+
     # ------------------------------------------------------------------
     # 计数类判定
     # ------------------------------------------------------------------
@@ -226,15 +256,24 @@ def check(
     expected_pads = len(truth_pins)
     rebuilt_pads = len(rebuilt_component)
     pad_count_ok = expected_pads == rebuilt_pads
+    if empty_parse:
+        pad_status = "unverified"
+        pad_detail = ("empty parse: rebuilt side has no copper/pad; "
+                      "pad count unverified")
+    elif pad_count_ok:
+        pad_status, pad_detail = "pass", "OK"
+    else:
+        pad_status = "fail"
+        pad_detail = f"expected {expected_pads}, rebuilt {rebuilt_pads}"
     checks["pad_count"] = {
         "id": "pad_count",
-        "status": "pass" if pad_count_ok else "fail",
+        "status": pad_status,
         "expected": expected_pads,
         "rebuilt": rebuilt_pads,
-        "detail": "OK" if pad_count_ok else f"expected {expected_pads}, rebuilt {rebuilt_pads}",
+        "detail": pad_detail,
         "finding_ids": [],
     }
-    if not pad_count_ok:
+    if not pad_count_ok and not empty_parse:
         _add_finding(
             code="PAD_COUNT_MISMATCH",
             detector=_DETECTOR,
@@ -249,15 +288,24 @@ def check(
     rebuilt_multi = [g for g in build.groups
                      if _group_component_size(g.pads, drills, snap) > 1]
     multi_ok = len(truth_multi) == len(rebuilt_multi)
+    if empty_parse:
+        multi_status = "unverified"
+        multi_detail = ("empty parse: rebuilt side has no copper/pad; "
+                        "multi-pin net count unverified")
+    elif multi_ok:
+        multi_status, multi_detail = "pass", "OK"
+    else:
+        multi_status = "fail"
+        multi_detail = f"expected {len(truth_multi)}, rebuilt {len(rebuilt_multi)}"
     checks["multi_pin_net_count"] = {
         "id": "multi_pin_net_count",
-        "status": "pass" if multi_ok else "fail",
+        "status": multi_status,
         "expected": len(truth_multi),
         "rebuilt": len(rebuilt_multi),
-        "detail": "OK" if multi_ok else f"expected {len(truth_multi)}, rebuilt {len(rebuilt_multi)}",
+        "detail": multi_detail,
         "finding_ids": [],
     }
-    if not multi_ok:
+    if not multi_ok and not empty_parse:
         _add_finding(
             code="MULTI_PIN_NET_COUNT_MISMATCH",
             detector=_DETECTOR,
@@ -273,15 +321,24 @@ def check(
         reverse=True,
     )
     dist_ok = truth_dist == rebuilt_dist
+    if empty_parse:
+        dist_status = "unverified"
+        dist_detail = ("empty parse: rebuilt side has no copper/pad; "
+                       "net size distribution unverified")
+    elif dist_ok:
+        dist_status, dist_detail = "pass", "OK"
+    else:
+        dist_status = "fail"
+        dist_detail = f"expected {truth_dist}, rebuilt {rebuilt_dist}"
     checks["net_size_distribution"] = {
         "id": "net_size_distribution",
-        "status": "pass" if dist_ok else "fail",
+        "status": dist_status,
         "expected": truth_dist and len(truth_dist) or None,
         "rebuilt": rebuilt_dist and len(rebuilt_dist) or None,
-        "detail": "OK" if dist_ok else f"expected {truth_dist}, rebuilt {rebuilt_dist}",
+        "detail": dist_detail,
         "finding_ids": [],
     }
-    if not dist_ok:
+    if not dist_ok and not empty_parse:
         _add_finding(
             code="NET_SIZE_DISTRIBUTION_MISMATCH",
             detector=_DETECTOR,
@@ -541,6 +598,10 @@ def check(
 
     if result.unsupported:
         result.verdict = "unsupported"
+        result.exit_code = 3
+    elif result.guardrail is not None:
+        # 空解析护栏：重建侧为空，不得给 equivalent / 计数 pass，阻塞退出。
+        result.verdict = "blocked"
         result.exit_code = 3
     elif not truth.nets and not truth.pad_truth:
         result.verdict = "blocked"

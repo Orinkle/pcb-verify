@@ -52,7 +52,18 @@ _ROLE_TO_GROUP = {
     "drill": "drill",
     "netlist": "netlist",
     "pad_truth": "pad_truth",
-    "other": "other",
+}
+# sanitize 写入的 kind 字段：与 role 并行的文件类别兜底。
+_KIND_TO_GROUP = {
+    "gerber": "gerber",
+    "drill": "drill",
+    "netlist": "netlist",
+    "pad_truth": "pad_truth",
+}
+# 非前缀时代的 Gerber 后缀兜底；进 gerber 组后仍由 FileFunction 判铜层身份。
+_GERBER_SUFFIXES = {
+    ".gbr", ".gtl", ".gbl", ".gto", ".gbo", ".gts", ".gbs", ".gko",
+    ".gml", ".gp1", ".g1", ".g2", ".g3", ".g4",
 }
 
 _PIN_RE = re.compile(r"^([A-Za-z_][\w]*)-(\w+)\s")
@@ -179,16 +190,23 @@ def _load_manifest(package_dir: str
             raise PackageLoadError("manifest.json: file entry missing 'name'")
         # 磁盘实际文件名取 disk_name（兼容保留前缀的兜底名），缺省回退 name。
         disk_name = entry.get("disk_name") or name
-        role = str(entry.get("role") or entry.get("kind") or "other").lower()
+        kind = str(entry.get("kind") or "").lower()
+        role = str(entry.get("role") or kind or "other").lower()
         full = os.path.join(package_dir, disk_name)
         if not os.path.isfile(full):
             raise PackageLoadError(
                 f"manifest.json references missing file: {disk_name}")
-        if role not in _ROLE_TO_GROUP:
+        # role 优先；缺省按 kind 归类；仍归不出时按后缀兜底。Gerber 类文件
+        # 一律进 gerber 组，铜 / 非铜身份由 %TF.FileFunction 在解析期判定，
+        # 不许在 manifest 路由阶段把带 Copper 头属性的文件静默排除。
+        group = (_ROLE_TO_GROUP.get(role) or _KIND_TO_GROUP.get(kind)
+                 or ("gerber" if Path(disk_name).suffix.lower()
+                     in _GERBER_SUFFIXES else None))
+        if group is None:
             skipped.append({"file": name,
                             "reason": f"unknown manifest role: {role}"})
-            role = "other"
-        role_map[full] = role
+            group = "other"
+        role_map[full] = group
     return role_map, skipped
 
 
@@ -206,8 +224,8 @@ def discover(package_dir: str) -> Dict[str, List[str]]:
     manifest = _load_manifest(package_dir)
     if manifest is not None:
         role_map, skipped = manifest
-        for full, role in role_map.items():
-            groups[_ROLE_TO_GROUP[role]].append(full)
+        for full, group in role_map.items():
+            groups[group].append(full)
         groups["skipped"] = skipped
         return groups
 
@@ -305,6 +323,8 @@ def load_package(package_dir: str) -> Package:
     # 附加留痕字段（model.py 冻结不改，以实例属性绕过，见 connectivity docstring）。
     package.skipped_files = skipped  # type: ignore[attr-defined]
     package.parse_unsupported = parse_unsupported  # type: ignore[attr-defined]
+    # 原始进入 gerber 解析组的文件清单：供空解析护栏判定「包里有没有层文件」。
+    package.raw_gerber_files = list(groups["gerber"])  # type: ignore[attr-defined]
     return package
 
 

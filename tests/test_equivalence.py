@@ -309,5 +309,25 @@ class TestModeB(unittest.TestCase):
         self.assertEqual(checks["net_name_unique_mapping"], "unverified")
 
 
+class TestEmptyParseGuardrail(unittest.TestCase):
+    def test_empty_parse_blocked_counts_unverified(self) -> None:
+        build = BuildResult(groups=[], pad_assignment={}, stats={})
+        build.drill_matches = []  # type: ignore[attr-defined]
+        build.dangling = []  # type: ignore[attr-defined]
+        build.unsupported = []  # type: ignore[attr-defined]
+        build.copper_layers = []  # type: ignore[attr-defined]
+        pkg = Package(layers={})
+        pkg.raw_gerber_files = ["L01.gbr"]  # type: ignore[attr-defined]
+        result = equivalence.check(build, _truth(), VIEW, package=pkg)
+        self.assertEqual(result.verdict, "blocked")
+        self.assertEqual(result.exit_code, 3)
+        self.assertIsNotNone(result.guardrail)
+        checks = {c["id"]: c["status"] for c in result.checks}
+        for cid in ("pad_count", "multi_pin_net_count",
+                    "net_size_distribution"):
+            self.assertEqual(checks[cid], "unverified", cid)
+        self.assertIn("INTERNAL_ERROR", _codes(result))
+
+
 if __name__ == "__main__":
     unittest.main()

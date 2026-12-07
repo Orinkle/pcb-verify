@@ -128,6 +128,28 @@ class TestManifestDiscovery(unittest.TestCase):
             with self.assertRaises(package.PackageLoadError):
                 package.discover(str(d))
 
+    def test_other_role_gerber_header_copper_still_parses(self) -> None:
+        # T5 容错：manifest role=other、kind=gerber 的铜层不得被静默排除；
+        # 铜层身份仍由 %TF.FileFunction 判定。
+        with tempfile.TemporaryDirectory() as tmp:
+            d = self._neutral_package(tmp)
+            manifest_path = d / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for entry in manifest["files"]:
+                if entry["name"] == "L01.gbr":
+                    entry["role"] = "other"
+                    entry["kind"] = "gerber"
+            manifest_path.write_text(
+                json.dumps(manifest), encoding="utf-8")
+            groups = package.discover(str(d))
+            self.assertEqual([Path(p).name for p in groups["gerber"]],
+                             ["L01.gbr"])
+            self.assertEqual([Path(p).name for p in groups["drill"]],
+                             ["D01.drl"])
+            pkg = package.load_package(str(d))
+            pads = sum(len(layer.pads) for layer in pkg.layers.values())
+            self.assertGreater(pads, 0)
+
 
 class TestCopperClassification(unittest.TestCase):
     def test_copper_filenames(self) -> None:

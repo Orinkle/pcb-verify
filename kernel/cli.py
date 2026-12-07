@@ -277,6 +277,11 @@ def run(argv: Optional[List[str]] = None) -> int:
     notes_extra.append(f"diagnostic: {'true' if args.diagnostic else 'false'}")
     if result.input_mode == "B":
         notes_extra.append("Mode B: 缺 pad-truth，逐焊盘归属未验证")
+    if getattr(result, "guardrail", None):
+        g = result.guardrail
+        notes_extra.append(
+            f"empty-parse guardrail: copper_layers={g['copper_layers']} "
+            f"rebuilt_pads={g['rebuilt_pads']} gerber_files={g['gerber_files']}")
     npth = pkg.metadata.get("npth_drills")
     if npth and int(npth) > 0:
         notes_extra.append(f"NPTH 机械孔 {npth} 颗（无铜，不计未匹配钻孔）")

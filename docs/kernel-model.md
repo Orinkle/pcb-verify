@@ -311,3 +311,17 @@ W1 不做布尔几何运算。
   行为不变。
 - manifest 引用缺失文件抛 :class:`PackageLoadError`（不静默跳过）；未知
   role 记入跳过清单，随 manifest notes 留痕。
+
+
+## 10. 2026-12-07 变更：manifest 角色容错 + 空解析护栏（T5）
+
+- manifest 路由：``kind=gerber``（或 Gerber 后缀）的文件一律进 gerber
+  解析组；``role`` 为 ``other`` / ``paste`` / ``silkscreen`` 等非铜层角色
+  不再在路由阶段排除，铜 / 非铜身份由 ``%TF.FileFunction`` 解析期判定。
+- 空解析护栏：包内有层文件但解析出 0 铜层或 0 重建焊盘时，
+  ``equivalence.check`` 置 ``result.guardrail``，verdict ``blocked``、
+  exit 3；``pad_count`` / ``multi_pin_net_count`` /
+  ``net_size_distribution`` 标 ``unverified``；产 ``INTERNAL_ERROR``
+  blocker finding；CLI notes 记录 ``copper_layers`` / ``rebuilt_pads`` /
+  ``gerber_files``。
+- 空解析时抑制 0==0 的计数 mismatch finding；rebuilt 侧为空不判 pass。
