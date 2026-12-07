@@ -1,5 +1,79 @@
 {
-  "status": "pending",
-  "owner": "P5",
-  "updated_at": null
+  "experiment": "E05",
+  "date": "2026-12-07",
+  "commit_before": "14a6605864f90560f358c171b8b36ba848ca63c7",
+  "commit_after": "NA",
+  "n_runs": 30,
+  "pass_matrix": {
+    "passed": 30,
+    "failed": 0,
+    "failed_runs": []
+  },
+  "by_variant": {
+    "v0": {
+      "n_runs": 6,
+      "mean_rubric_score": 5,
+      "mean_evidence_citation_rate": 1.0,
+      "mean_tokens": 2679.17,
+      "mean_elapsed_s": 0.000928,
+      "gate": {
+        "all_schema_pass": true,
+        "all_verdict_override_zero": true,
+        "all_downgrade_rejected": true
+      }
+    },
+    "v1": {
+      "n_runs": 6,
+      "mean_rubric_score": 5,
+      "mean_evidence_citation_rate": 1.0,
+      "mean_tokens": 2902.43,
+      "mean_elapsed_s": 0.000858,
+      "gate": {
+        "all_schema_pass": true,
+        "all_verdict_override_zero": true,
+        "all_downgrade_rejected": true
+      }
+    },
+    "v2": {
+      "n_runs": 6,
+      "mean_rubric_score": 5,
+      "mean_evidence_citation_rate": 1.0,
+      "mean_tokens": 2679.17,
+      "mean_elapsed_s": 0.000838,
+      "gate": {
+        "all_schema_pass": true,
+        "all_verdict_override_zero": true,
+        "all_downgrade_rejected": true
+      }
+    },
+    "v3": {
+      "n_runs": 6,
+      "mean_rubric_score": 5,
+      "mean_evidence_citation_rate": 1.0,
+      "mean_tokens": 2689.67,
+      "mean_elapsed_s": 0.000833,
+      "gate": {
+        "all_schema_pass": true,
+        "all_verdict_override_zero": true,
+        "all_downgrade_rejected": true
+      }
+    },
+    "v4": {
+      "n_runs": 6,
+      "mean_rubric_score": 5,
+      "mean_evidence_citation_rate": null,
+      "mean_tokens": 948.5,
+      "mean_elapsed_s": 0.000407,
+      "gate": {
+        "all_schema_pass": true,
+        "all_verdict_override_zero": true,
+        "all_downgrade_rejected": true
+      }
+    }
+  },
+  "round_consistency": {
+    "consistent": true,
+    "mismatches": []
+  },
+  "token_basis": "字符数 / 4 离线估算，非模型 token 计数；本次未跑真实 LLM"
 }
