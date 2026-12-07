@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-07",
+  "description": "L1 design review profile. All capability values are vendor-specific and versioned. Use null when a value is not published or not verified; never guess. Every non-null value must have an entry in field_sources.",
+  "required": ["vendor", "version", "retrieved_at", "source", "capabilities", "field_sources"],
+  "capabilities": {
+    "layers": {"min": "int|null", "max": "int|null"},
+    "min_trace_mm": "float|null",
+    "min_space_mm": "float|null",
+    "min_annular_ring_mm": "float|null",
+    "recommended_annular_ring_mm": "float|null",
+    "min_npth_ring_mm": "float|null",
+    "min_drill_mm": "float|null",
+    "max_drill_mm": "float|null",
+    "min_slot_plated_mm": "float|null",
+    "min_slot_npth_mm": "float|null",
+    "min_copper_to_edge_routed_mm": "float|null",
+    "min_copper_to_edge_vcut_mm": "float|null",
+    "min_silk_to_pad_mm": "float|null",
+    "min_solder_mask_bridge_mm": "float|null",
+    "impedance_control": "bool|null",
+    "via_in_pad_supported": "bool|null",
+    "castellated_holes": "bool|null"
+  },
+  "field_sources_entry": {
+    "value": "same as capabilities.<field>",
+    "url": "string",
+    "retrieved_at": "YYYY-MM-DD",
+    "confidence": "high|medium|low",
+    "quote_max_40_words": "string (optional, paraphrase preferred)"
+  },
+  "notes": ["profile 只描述板厂能力，不描述设计规则；设计侧阈值放 design_review/rules.json"]
+}

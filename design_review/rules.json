@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-07",
+  "layer": "L1",
+  "note": "advisory 规则集合；blocker 仅当规则客观违反 profile 且 profile 允许 blocking。缺数据必须输出 unknown，不默认 pass。",
+  "rules": [
+    {"id": "DFM-01", "category": "manufacturing", "title": "PTH/NPTH 孔环小于板厂最小值", "default_severity": "blocker", "blocking_allowed": true, "required_inputs": ["drill", "gerber_copper", "profile"], "check": "annular_ring", "evidence": "孔坐标、孔径、焊盘直径、孔环=(pad-drill)/2", "sources": ["jlc", "pcbway"]},
+    {"id": "DFM-02", "category": "manufacturing", "title": "线宽/线距小于板厂最小值", "default_severity": "blocker", "blocking_allowed": true, "required_inputs": ["gerber_copper", "profile"], "check": "trace_width_space", "evidence": "层、线段坐标、实测宽度/间距", "sources": ["jlc", "pcbway"]},
+    {"id": "DFM-03", "category": "manufacturing", "title": "铜到板边/槽边小于板厂最小值", "default_severity": "blocker", "blocking_allowed": true, "required_inputs": ["gerber_copper", "outline", "profile"], "check": "copper_to_edge", "evidence": "最近铜特征坐标、轮廓线段、距离", "sources": ["jlc", "pcbway"]},
+    {"id": "DFM-04", "category": "manufacturing", "title": "金属化/非金属化槽宽或长宽比不达标", "default_severity": "important", "blocking_allowed": true, "required_inputs": ["slots", "drill", "profile"], "check": "slot_geometry", "evidence": "槽起止点、槽宽、镀覆属性", "sources": ["jlc", "ucamco"]},
+    {"id": "DFM-05", "category": "manufacturing", "title": "阻焊桥过窄或开窗错误", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["gerber_mask", "gerber_copper", "profile"], "check": "solder_mask_bridge", "evidence": "相邻开窗间距、焊盘间距", "sources": ["jlc", "altium"]},
+    {"id": "DFM-06", "category": "manufacturing", "title": "via-in-pad 未填/未盖", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["drill", "gerber_copper", "gerber_mask"], "check": "via_in_pad", "evidence": "孔中心是否落在焊盘内、是否有阻焊开窗", "sources": ["jlc", "altium"]},
+    {"id": "PWR-01", "category": "power", "title": "LDO CIN/COUT 距引脚过远", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["netlist", "placement", "bom"], "check": "ldo_cap_distance", "evidence": "LDO 引脚坐标、电容坐标、网络名、距离", "sources": ["ti_ldo", "rohm_ldo", "jlc_regulator"]},
+    {"id": "PWR-02", "category": "power", "title": "LDO 散热铜/过孔不足或功耗超限", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["placement", "bom", "stackup", "gerber_copper"], "check": "ldo_thermal", "evidence": "预计功耗、散热铜面积、散热过孔数", "sources": ["ti_ldo", "rohm_ldo"]},
+    {"id": "PWR-03", "category": "power", "title": "电源引脚缺少就近去耦", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["netlist", "placement", "bom"], "check": "decoupling_presence", "evidence": "电源网络、器件引脚、去耦电容距离", "sources": ["ti_ldo", "jlc_regulator"]},
+    {"id": "CLK-01", "category": "clock", "title": "晶振到 IC 距离过远或走线不对称", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["netlist", "placement"], "check": "crystal_distance", "evidence": "晶振与 IC 引脚坐标、网络、距离", "sources": ["ti_crystal", "epson_crystal", "nextpcb_crystal"]},
+    {"id": "CLK-02", "category": "clock", "title": "晶振下方走线/地不完整/无包地", "default_severity": "advisory", "blocking_allowed": false, "required_inputs": ["gerber_copper", "placement"], "check": "crystal_ground_keepout", "evidence": "晶振区域下方铜/走线、地过孔间距", "sources": ["ti_crystal", "epson_crystal"]},
+    {"id": "PROT-01", "category": "protection", "title": "外部连接器无 ESD/TVS 或距离过远", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["netlist", "placement", "bom"], "check": "esd_protection", "evidence": "连接器网络、TVS 器件、距离", "sources": ["altium", "eda_agent"]},
+    {"id": "THM-01", "category": "thermal", "title": "功率器件散热过孔/铜面积不足", "default_severity": "important", "blocking_allowed": false, "required_inputs": ["placement", "bom", "stackup", "gerber_copper"], "check": "thermal_vias", "evidence": "器件功耗、散热焊盘、过孔阵列", "sources": ["ti_ldo", "altium"]},
+    {"id": "TEST-01", "category": "testability", "title": "缺少 fiducial/测试点/调试接口", "default_severity": "advisory", "blocking_allowed": false, "required_inputs": ["gerber_copper", "gerber_mask", "placement", "bom"], "check": "fiducial_testpoints", "evidence": "无网络焊盘、阻焊开窗、测试点候选", "sources": ["altium", "jlc"]}
+  ],
+  "severity_order": ["advisory", "important", "blocker"],
+  "unknown_policy": "required_inputs 任一缺失 -> status=unknown，并在 skipped 中写明缺失项；不得用默认值补。"
+}
