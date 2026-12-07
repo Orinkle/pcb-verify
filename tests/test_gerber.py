@@ -232,5 +232,56 @@ class TestUnitConversion(unittest.TestCase):
         self.assertAlmostEqual(pad.y, 25.4, places=3)
 
 
+
+class TestMacroDefinitions(unittest.TestCase):
+    def test_multiline_roundrect_with_expressions_parses(self) -> None:
+        # KiCad 导出的多行 %AM 宏：注释行(0) + primitive 4/1/20，参数含
+        # ``$1+$1``、``$4-$8`` 等表达式；整块必须整体解析，不得丢层。
+        text = "\n".join([
+            "%FSLAX46Y46*%",
+            "%MOMM*%",
+            "%AMRoundRect*",
+            "0 comment line*",
+            "4,1,4,$2,$3,$4,$5,$6,$7,$8,$9,$2,$3,0*",
+            "1,1,$1+$1,$2,$3*",
+            "20,1,$1+$1,$2,$3,$4,$5,0*%",
+            "%ADD10RoundRect,0.1X1X2X3X4*%",
+            "G54D10*",
+            "D03X100000Y100000*",
+            "M02*",
+        ])
+        layer = _parse(text)
+        self.assertEqual(len(layer.pads), 1)
+        self.assertEqual(layer.pads[0].aperture.kind, "MACRO")
+
+    def test_single_line_macro_regression(self) -> None:
+        # 单行宏行为不变：参数表达式（$n、加减）照常解析成 flash。
+        text = "\n".join([
+            "%FSLAX46Y46*%",
+            "%MOMM*%",
+            "%AMRR*1,1,$1,$2,$3*20,1,$1,$2,$3,$4,$5,0*%",
+            "%ADD10RR,0.1X1X2X3*%",
+            "G54D10*",
+            "D03X100000Y100000*",
+            "M02*",
+        ])
+        layer = _parse(text)
+        self.assertEqual(len(layer.pads), 1)
+        self.assertEqual(layer.pads[0].aperture.kind, "MACRO")
+
+    def test_non_evaluable_expression_raises(self) -> None:
+        # 子集外构造（函数调用 ABS(...)）显式抛 UnsupportedFeature，
+        # 不静默跳过或丢层。
+        text = "\n".join([
+            "%FSLAX46Y46*%",
+            "%MOMM*%",
+            "%AMBad*1,1,ABS($1),$2,$3*%",
+            "%ADD10Bad,0.5*%",
+            "M02*",
+        ])
+        with self.assertRaises(UnsupportedFeature):
+            _parse(text)
+
+
 if __name__ == "__main__":
     unittest.main()

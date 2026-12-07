@@ -47,7 +47,7 @@ from kernel.model import (
 _RE_FS = re.compile(r"%FS([LI])([AI])X(\d)(\d)Y(\d)(\d)\*%")
 _RE_MO = re.compile(r"%MO(MM|IN)\*%")
 _RE_ADD = re.compile(r"%ADD(\d+)([A-Za-z]+)(?:,(.*))?\*%")
-_RE_AM = re.compile(r"%AM([A-Za-z_]\w*)\*(.*)\*%")
+_RE_AM = re.compile(r"%AM([A-Za-z_]\w*)\*(.*)\*%", re.DOTALL)
 _RE_LP = re.compile(r"%LP([DC])\*%")
 _RE_IP = re.compile(r"%IP(POS|NEG)\*%")
 _RE_ATTR = re.compile(r"%(TA|TO|TD)(.*)\*%")
@@ -69,6 +69,101 @@ _SHAPE_KINDS = {
     APERTURE_OBROUND,
     APERTURE_POLYGON,
 }
+
+
+# 宏参数表达式最小求值子集：数字字面量、``$n`` 宏参数引用、``+ - * /`` 与括号；
+# 函数调用、位运算、取模、关系运算等其余构造不在子集内，显式抛
+# :class:`UnsupportedFeature`，不静默跳过或丢层。
+
+
+class _MacroExprParser:
+    """递归下降校验器：``expr = term {('+'|'-') term}``，``term = factor {('*'|'/') factor}``。
+
+    只校验表达式落在最小子集内；含 ``$n`` 引用的符号表达式在 W1 不求值成数字
+    （实参在 ``%ADD`` 调用处才给出，几何展开是 W2 职责）。
+    """
+
+    def __init__(self, text: str, macro: str, source: str, line: int) -> None:
+        self.text = text
+        self.macro = macro
+        self.source = source
+        self.line = line
+        self.i = 0
+        self.n = len(text)
+
+    def _skip_ws(self) -> None:
+        while self.i < self.n and self.text[self.i] in " \t":
+            self.i += 1
+
+    def _peek(self) -> str:
+        self._skip_ws()
+        return self.text[self.i] if self.i < self.n else ""
+
+    def _fail(self, detail: str) -> None:
+        raise UnsupportedFeature(
+            "macro-expression", file=self.source, line=self.line,
+            detail=f"macro {self.macro}: {detail}",
+        )
+
+    def parse(self) -> None:
+        self._expr()
+        if self.i != self.n:
+            self._fail(f"unexpected token in {self.text!r}")
+
+    def _expr(self) -> None:
+        self._term()
+        while self._peek() and self._peek() in "+-":
+            self.i += 1
+            self._term()
+
+    def _term(self) -> None:
+        self._factor()
+        while self._peek() and self._peek() in "*/":
+            self.i += 1
+            self._factor()
+
+    def _factor(self) -> None:
+        ch = self._peek()
+        if ch in ("+", "-"):
+            self.i += 1
+            self._factor()
+            return
+        if ch == "(":
+            self.i += 1
+            self._expr()
+            if self._peek() != ")":
+                self._fail("missing closing parenthesis")
+            self.i += 1
+            return
+        if ch == "$":
+            self.i += 1
+            self._param_ref()
+            return
+        if ch.isdigit() or ch == ".":
+            self._number()
+            return
+        self._fail(f"unsupported token {ch!r} in {self.text!r}")
+
+    def _param_ref(self) -> None:
+        start = self.i
+        while self.i < self.n and self.text[self.i].isdigit():
+            self.i += 1
+        if self.i == start:
+            self._fail("malformed macro parameter reference")
+
+    def _number(self) -> None:
+        while self.i < self.n and (self.text[self.i].isdigit()
+                                   or self.text[self.i] == "."):
+            self.i += 1
+
+
+def _validate_macro_expression(expr: str, macro: str, source: str,
+                               line: int) -> None:
+    """校验宏参数表达式；空参数 / 子集外构造显式失败。"""
+    if not expr:
+        raise ParseError(f"macro {macro}: empty expression parameter",
+                         file=source, line=line)
+    _MacroExprParser(expr, macro, source, line).parse()
 
 
 class _GerberParser:
@@ -99,6 +194,10 @@ class _GerberParser:
         self.region_vertices: List[XY] = []
         self.region_line: Optional[int] = None
         self.warnings: List[ParseWarning] = []
+
+        # 多行 %AM 宏块累积：首行无结尾 ``*%`` 时续行收集到闭合行。
+        self._am_buffer: Optional[List[str]] = None
+        self._am_start_line: Optional[int] = None
 
     # -- 坐标换算 -----------------------------------------------------------
 
@@ -160,10 +259,10 @@ class _GerberParser:
             )
         self.apertures[code] = aperture
 
-    def _parse_am(self, body: str, line: int) -> None:
-        m = _RE_AM.match(body)
+    def _parse_am(self, block: str, line: int) -> None:
+        m = _RE_AM.match(block)
         if not m:
-            raise ParseError(f"malformed macro definition: {body!r}",
+            raise ParseError(f"malformed macro definition: {block!r}",
                              file=self.source_name, line=line)
         name, macro_body = m.group(1), m.group(2)
         for prim in macro_body.split("*"):
@@ -171,19 +270,26 @@ class _GerberParser:
             if not prim:
                 continue
             head = prim.split(",", 1)[0].strip()
+            head_token = re.split(r"[,\s]", head, maxsplit=1)[0]
             try:
-                prim_id = int(head)
+                prim_id = int(head_token)
             except ValueError:
                 raise ParseError(
                     f"macro {name}: bad primitive {head!r}",
                     file=self.source_name, line=line,
                 ) from None
+            if prim_id == 0:
+                # primitive 0 为注释行（自由文本），不参与几何展开。
+                continue
             if prim_id not in _SUPPORTED_MACRO_PRIMITIVES:
                 raise UnsupportedFeature(
                     f"macro-primitive-{prim_id}",
                     file=self.source_name, line=line,
                     detail=f"macro {name}",
                 )
+            for param in prim.split(",")[1:]:
+                _validate_macro_expression(param.strip(), name,
+                                          self.source_name, line)
         # Gerber 宏名大小写不敏感，统一大写存储与查表
         self.macros[name.upper()] = macro_body
 
@@ -309,9 +415,6 @@ class _GerberParser:
         if line.startswith("%ADD"):
             self._parse_add(line, line_no)
             return
-        if line.startswith("%AM"):
-            self._parse_am(line, line_no)
-            return
         if line.startswith("%LP"):
             m = _RE_LP.match(line)
             if m:
@@ -414,6 +517,23 @@ class _GerberParser:
             self.cx, self.cy = self._coord(coords["X"]), self._coord(coords["Y"])
 
     def _process_line(self, line: str, line_no: int) -> None:
+        if self._am_buffer is not None:
+            # 多行 %AM 宏块：续行累积，直到闭合 ``*%``。
+            self._am_buffer.append(line)
+            if line.endswith("%"):
+                block = "\n".join(self._am_buffer)
+                start = self._am_start_line or line_no
+                self._am_buffer = None
+                self._am_start_line = None
+                self._parse_am(block, start)
+            return
+        if line.startswith("%AM"):
+            if line.endswith("%"):
+                self._parse_am(line, line_no)
+            else:
+                self._am_buffer = [line]
+                self._am_start_line = line_no
+            return
         if line.startswith("%"):
             self._process_block(line, line_no)
             return
