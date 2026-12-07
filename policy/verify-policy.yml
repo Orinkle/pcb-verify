@@ -3,7 +3,7 @@
 # 铁律：本文件从默认分支读取。被审工程分支里对它的修改不作用于本次核验。
 # 改动本文件属于契约变更，必须单独成 commit。
 
-schema_version: "1.1.2"
+schema_version: "1.1.3"
 
 # ---------------------------------------------------------------------------
 # 模式
@@ -142,7 +142,10 @@ unsupported:
   # 另：残留 %IPNEG（Ucamco spec Rev 2024.05 §8.1 已废弃）不作为极性来源，
   # 解析层命中时记 warning 并标记该层，上层报 POUR_GEOMETRY_UNSUPPORTED 阻塞。
   - 铺铜孤岛识别（isolated island）与热焊盘 relief 几何
-  - 槽孔钻（G85）/ 铣槽
+  # 槽孔子集（1.1.3 起）：直线 G85 长圆孔已纳入可判定子集，解析为 Slot 并按
+  # 胶囊形参与钻孔连通；以下槽形仍不支持，命中报 DRILL_FEATURE_UNSUPPORTED：
+  - 弧形槽（G85 带 G02/G03 圆弧走向）
+  - 铣槽 / routed slot（布线式开槽）
   - 异形焊盘（polygon aperture 宏）
   - 盲埋孔 / 盘中孔
   - 贴片旋转角偏置

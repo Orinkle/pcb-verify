@@ -42,7 +42,7 @@ severity:
 class TestDefaultPolicy(unittest.TestCase):
     def test_load_default_snapshot(self) -> None:
         p = policy.load_policy()
-        self.assertEqual(p.schema_version, "1.1.2")
+        self.assertEqual(p.schema_version, "1.1.3")
         self.assertEqual(p.mode, "observe")
         self.assertEqual(p.checks, [
             "pad_count", "multi_pin_net_count", "net_size_distribution",
