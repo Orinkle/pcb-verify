@@ -124,5 +124,28 @@ class TestSyntheticDrill(unittest.TestCase):
             parse_drill(text, source_name="syn.DRL")
 
 
+    def test_npth_header_marks_hits_non_plated(self) -> None:
+        text = "\n".join([
+            ";TYPE=NON_PLATED",
+            "M48", "METRIC", "T01C0.70002", "%", "T01",
+            "X45.37012Y-44.08487",
+            "M30",
+        ])
+        drill = parse_drill(text, source_name="Drill_NPTH_Through.DRL")
+        self.assertFalse(drill.plated)
+        self.assertEqual(len(drill.hits), 1)
+        self.assertFalse(drill.hits[0].plated)
+
+    def test_plated_hits_default_true(self) -> None:
+        text = "\n".join([
+            "M48", "METRIC", "T01C0.3", "%", "T01",
+            "X1.0Y2.0",
+            "M30",
+        ])
+        drill = parse_drill(text, source_name="syn.DRL")
+        self.assertTrue(drill.plated)
+        self.assertTrue(drill.hits[0].plated)
+
+
 if __name__ == "__main__":
     unittest.main()

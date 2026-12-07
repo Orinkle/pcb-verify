@@ -9,6 +9,8 @@
 - ``G85`` 直线槽孔（长圆孔）解析为 :class:`Slot`（两端点 + 当前刀具直径）；
   弧形槽（G85 带 G02/G03）与其余未支持结构抛
   :class:`UnsupportedFeature`，不静默跳过。
+- 头部注释 ``;TYPE=NON_PLATED`` / ``NPTH`` 标记的文件判为非电镀孔
+  （NPTH），命中点 ``plated=False``；上层不报未匹配钻孔。
 
 输出坐标与直径一律 mm。只依赖标准库。
 """
@@ -29,6 +31,7 @@ _RE_COORD = re.compile(r"X(-?[\d.]+)Y(-?[\d.]+)")
 _RE_SLOT = re.compile(r"G85")
 _RE_SLOT_COORD = re.compile(r"X(-?[\d.]+)Y(-?[\d.]+)")
 _RE_ARC = re.compile(r"G0[23]")
+_RE_NPTH = re.compile(r"NON[_\s-]?PLATED|\bNPTH\b", re.IGNORECASE)
 
 
 @dataclass
@@ -47,6 +50,7 @@ class DrillFile:
     hits: List[Via] = field(default_factory=list)
     slots: List[Slot] = field(default_factory=list)
     unit: str = "MM"
+    plated: bool = True
     source_file: Optional[str] = None
 
 
@@ -83,7 +87,12 @@ class _DrillParser:
         return sign * value
 
     def _process_line(self, line: str, line_no: int) -> None:
-        if not line or line.startswith(";"):
+        if line.startswith(";"):
+            # 文件级 NPTH 标记（;TYPE=NON_PLATED / ;NPTH 等）；机械孔设计上无铜。
+            if _RE_NPTH.search(line):
+                self.result.plated = False
+            return
+        if not line:
             return
         if line == "M48":
             self.in_header = True
@@ -171,6 +180,7 @@ class _DrillParser:
             self.result.hits.append(
                 Via(
                     x=x, y=y, diameter=diameter,
+                    plated=self.result.plated,
                     source_file=self.source_name, source_line=line_no,
                 )
             )

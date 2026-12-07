@@ -152,6 +152,29 @@ class TestDefectDetection(unittest.TestCase):
         codes = {f["code"] for f in self._via_findings(ref_meta)}
         self.assertNotIn("MISSING_VIA", codes)
 
+    def test_flash_on_slot_not_reported_missing_via(self) -> None:
+        # 槽体胶囊内的多层闪片：该处已有槽孔，不报缺孔。
+        ref_meta = [
+            (_ref_at(1.0, 0.0, 4, "TopLayer"), "G1", None),
+            (_ref_at(1.0, 0.0, 5, "BottomLayer"), "G2", None),
+        ]
+        slots = [{"start": (0.0, 0.0), "end": (3.0, 0.0), "diameter": 0.6}]
+        findings: list = []
+        equivalence._detect_missing_via_refs(
+            ref_meta, [], 0.02, findings, ["n/a"], "kernel.equivalence",
+            slots=slots)
+        self.assertEqual(findings, [])
+
+    def test_npth_drill_not_reported_unmatched(self) -> None:
+        # NPTH 机械孔无铜设计，不报 DRILL_HIT_UNMATCHED。
+        build = _build([[_ref(1.27, 3.81, 0)]])
+        build.drill_matches = [{  # type: ignore[attr-defined]
+            "x": 45.37, "y": -44.085, "diameter": 0.70002,
+            "matched_layers": [], "unmatched": True, "plated": False,
+        }]
+        result = equivalence.check(build, _truth(), VIEW)
+        self.assertNotIn("DRILL_HIT_UNMATCHED", _codes(result))
+
     def test_flash_stack_without_drill_reported(self) -> None:
         # 同一坐标 ≥2 层闪片、无钻孔命中：导出丢孔形态 → 报。
         ref_meta = [

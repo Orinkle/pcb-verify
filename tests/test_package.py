@@ -55,6 +55,26 @@ class TestTruthParse(unittest.TestCase):
         self.assertEqual(len(groups["netlist"]), 1)
 
 
+class TestNpthMetadata(unittest.TestCase):
+    def test_npth_count_recorded_in_metadata(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "Drill_PTH.DRL").write_text(
+                "M48\nMETRIC\nT01C0.3\n%\nT01\nX1.0Y2.0\nM30\n",
+                encoding="utf-8")
+            (d / "Drill_NPTH.DRL").write_text(
+                ";TYPE=NON_PLATED\nM48\nMETRIC\nT01C0.7\n%\nT01\n"
+                "X3.0Y4.0\nX5.0Y6.0\nM30\n", encoding="utf-8")
+            pkg = package.load_package(str(d))
+            self.assertEqual(pkg.metadata["npth_drills"], "2")
+            self.assertIn("Drill_NPTH.DRL", pkg.metadata["npth_files"])
+            plated = [v for v in pkg.drills if v.plated]
+            npth = [v for v in pkg.drills if not v.plated]
+            self.assertEqual(len(plated), 1)
+            self.assertEqual(len(npth), 2)
+
+
 class TestCopperClassification(unittest.TestCase):
     def test_copper_filenames(self) -> None:
         self.assertTrue(package.is_copper_filename("Gerber_TopLayer.GTL"))

@@ -298,6 +298,7 @@ def build(package: Package, tolerance: Optional[Dict[str, float]] = None) -> Bui
             "x": via.x, "y": via.y, "diameter": via.diameter,
             "matched_layers": matched_layers,
             "unmatched": not matched_layers,
+            "plated": getattr(via, "plated", True),
         })
 
     # ------------------------------------------------------------------

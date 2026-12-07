@@ -226,6 +226,12 @@ def load_package(package_dir: str) -> Package:
         source_files=source_files,
         warnings=warnings,
     )
+    # NPTH 机械孔留痕：数量与来源文件写入 metadata，不静默丢；上层不报未匹配。
+    npth = [d for d in drills if not getattr(d, "plated", True)]
+    if npth:
+        package.metadata["npth_drills"] = str(len(npth))
+        package.metadata["npth_files"] = ", ".join(
+            sorted({str(d.source_file) for d in npth if d.source_file}))
     # 附加留痕字段（model.py 冻结不改，以实例属性绕过，见 connectivity docstring）。
     package.skipped_files = skipped  # type: ignore[attr-defined]
     package.parse_unsupported = parse_unsupported  # type: ignore[attr-defined]

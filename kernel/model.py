@@ -274,6 +274,7 @@ class Via:
     bottom_layer: Optional[str] = None
     source_file: Optional[str] = None
     source_line: Optional[int] = None
+    plated: bool = True
 
     def __post_init__(self) -> None:
         if self.diameter <= 0:

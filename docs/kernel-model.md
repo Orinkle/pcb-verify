@@ -282,3 +282,21 @@ W1 不做布尔几何运算。
 - Mode B 只降级归属 / 映射核验；计数类检查（pad 总数、网络数、规模分布）
   仍照实跑，其 fail 不改变 blocked 结论。
 - 有 netlist 无 pad-truth、与两者皆缺都走 blocked/3；区别仅在 finding 证据。
+
+
+## 8. 2026-12-07 变更：缺孔对齐纳入槽孔 + NPTH 不计未匹配（T4 标定修复）
+
+### 8.1 缺孔对齐口径
+
+`_detect_missing_via_refs` 的「该处已有孔」判定除圆孔命中外，纳入
+`Package.slots`：点到槽轴线段胶囊距离 ≤ `endpoint_snap` 即视为对齐槽体，不再
+把槽上多层闪片误报 `MISSING_VIA`。判定阈值未改，仅扩大「已有孔」的几何集合。
+
+### 8.2 NPTH 机械孔
+
+- `Via.plated`（默认 `True`）：`False` 为非电镀孔。drill 解析识别头部注释
+  `;TYPE=NON_PLATED` / `NPTH` 文件级标记，命中点置 `plated=False`。
+- NPTH 不报 `DRILL_HIT_UNMATCHED`（设计上无铜）；数量与来源文件写入
+  `Package.metadata`（`npth_drills` / `npth_files`），CLI 同步进 manifest
+  notes，不静默丢。
+- 弧形槽 / 铣槽仍不支持，口径同 §5.4。

@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from kernel import findings
+from kernel import findings, geometry
 from kernel.model import BuildResult, Package, PadRef, Track
 
 # 判定码 → 检测器标识。
@@ -462,6 +462,9 @@ def check(
     # ------------------------------------------------------------------
     copper_layers = getattr(build, "copper_layers", [])
     for m in getattr(build, "drill_matches", []):
+        if not m.get("plated", True):
+            # NPTH 机械孔设计上无铜：不报未匹配钻孔（数量留痕在 package.metadata）。
+            continue
         if m["unmatched"]:
             _add_finding(
                 code="DRILL_HIT_UNMATCHED",
@@ -489,8 +492,13 @@ def check(
         net = _group_net(g.root)
         for ref in g.pads:
             ref_meta.append((ref, g.root, net))
-    _detect_missing_via_refs(ref_meta, drills, snap, findings_list,
-                             _src_files(), _DETECTOR)
+    slot_dicts = [
+        {"start": s.start, "end": s.end, "diameter": s.diameter}
+        for s in getattr(package, "slots", [])
+    ]
+    _detect_missing_via_refs(
+        ref_meta, drills, snap, findings_list, _src_files(), _DETECTOR,
+        slots=slot_dicts)
 
     # ------------------------------------------------------------------
     # 几何异常：非正交走线（开关默认关闭）/ 悬空端点
@@ -561,6 +569,7 @@ def _detect_missing_via_refs(
     findings_list: List[Dict[str, Any]],
     src_files: Sequence[str],
     detector: str,
+    slots: Sequence[Dict[str, Any]] = (),
 ) -> None:
     """缺孔判定（精确口径）。
 
@@ -577,7 +586,15 @@ def _detect_missing_via_refs(
     reported_coords: Set[Tuple[float, float]] = set()
 
     def _at_drill(x: float, y: float) -> bool:
-        return any(math.hypot(x - dx, y - dy) <= snap for dx, dy, _ in drills)
+        if any(math.hypot(x - dx, y - dy) <= snap for dx, dy, _ in drills):
+            return True
+        # 槽孔（长圆孔）同样算「该处已有孔」：点落在胶囊内即对齐槽体。
+        for slot in slots:
+            if geometry.point_in_capsule(
+                    (x, y), slot["start"], slot["end"],
+                    slot["diameter"] / 2.0, snap):
+                return True
+        return False
 
     # 形态一：同网跨层、分属不同组。
     for i in range(len(ref_meta)):
