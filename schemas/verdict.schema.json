@@ -57,7 +57,8 @@
               "multi_pin_net_count",
               "net_size_distribution",
               "net_name_unique_mapping",
-              "pad_net_assignment"
+              "pad_net_assignment",
+              "pad_truth_coverage"
             ]
           },
           "status": {

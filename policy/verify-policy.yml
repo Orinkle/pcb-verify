@@ -29,6 +29,8 @@ severity_floor:
       - NET_SIZE_DISTRIBUTION_MISMATCH
       - AMBIGUOUS_NET_MAPPING
       - PAD_NET_ASSIGNMENT_MISMATCH
+      # pad-truth 名义全板 / 实际样本覆盖率不足：Mode A 结论不可当全板结论，阻塞。
+      - PAD_TRUTH_COVERAGE
       - INTERNAL_ERROR
     floor: blocker
 

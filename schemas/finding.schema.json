@@ -39,9 +39,10 @@
         "DRILL_HIT_UNMATCHED",
         "DRILL_FEATURE_UNSUPPORTED",
         "POUR_GEOMETRY_UNSUPPORTED",
+        "PAD_TRUTH_COVERAGE",
         "INTERNAL_ERROR"
       ],
-      "description": "缺陷错误码。新增错误码属于契约变更。INTERNAL_ERROR 表示内核自身异常，必须阻塞。"
+      "description": "缺陷错误码。新增错误码属于契约变更。INTERNAL_ERROR 表示内核自身异常，必须阻塞。PAD_TRUTH_COVERAGE 表示 pad-truth 声明全板但实际样本覆盖率低于 0.99，Mode A 结论不可当全板结论。"
     },
     "detector": {
       "type": "string",
