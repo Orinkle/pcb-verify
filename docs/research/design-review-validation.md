@@ -55,3 +55,17 @@
 
 - 门槛在标注集建成后按 §1.2 指标逐项核算；未达标项在本表回填时如实记录，不调低口径凑数。
 - LLM 解释层的消融结论单独记录，不计入规则判定指标。
+
+## 2026-12-07 冒烟记录
+
+> 本节只留冒烟跑板路径与产物位置；本轮只做冒烟，不做 precision / recall 统计。
+
+| 板 | 生产包路径 | 产物位置 |
+| --- | --- | --- |
+| blink | `fixtures/blink/out` | 结果见 `runs/2026-12-07/D02-smoke/blink/review.json` 与 `docs/research/design-review-runs-2026-12-07.md` |
+| M1 | `fixtures/mutants/M1_open_circuit` | 结果见 `runs/2026-12-07/D02-smoke/M1_open_circuit/review.json` 与 `docs/research/design-review-runs-2026-12-07.md` |
+| 294 | `/home/user/WorkBuddy/JLC/official/rev3-4layer-out/`（仓库外只读缓存，`PCB_VERIFY_OFFICIAL`） | 结果见 `runs/2026-12-07/D02-smoke/rev3-4layer/review.json` 与 `docs/research/design-review-runs-2026-12-07.md` |
+| Ucamco | `$CACHE/ucamco-coldfire/`（`docs/dataset.md` §4；本机工作副本 `.tmp/ucamco-blind/package`，未入库） | 结果见 `runs/2026-12-07/D02-smoke/ucamco-coldfire/review.json` 与 `docs/research/design-review-runs-2026-12-07.md` |
+
+- 本轮只做冒烟，不做 precision / recall 统计；各板 findings / blocker / unknown / coverage 数字待 `docs/research/design-review-runs-2026-12-07.md` 回填。
+- blink / M1 本机复跑口径见 `docs/devlog/2026-12-07-D02.md` §3.1；294 / Ucamco 板级冒烟由并行测试包执行。

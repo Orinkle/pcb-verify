@@ -35,3 +35,19 @@
 | P5 并行盲测 | case × 变体 × 2 轮隔离盲测、长表指标与对比报告 | `runs/2026-12-07/E05/`、`experiments/2026-12-07/E05-parallel-blind/`、`docs/blind-variants-report.md` |
 
 清理口径：本轮未删除任何文件；各 subagent 会话结束后，以上产物与 commit 仍保留在本地仓库，后续收口由主线程统一核对，不依赖会话存活。
+
+## Agent 清理（2026-12-07 D02）
+
+> D02 L1 设计评估轮次的 subagent 清理记录；本节为末尾追加，未改动上方既有段落。
+> 状态口径沿用表头：`done` 收口；`running` 进行中（结果回填并核对后由主控改 done）。
+
+| agent 名 | 角色 | 状态 | 清理原因 | 保留产物 |
+| --- | --- | --- | --- | --- |
+| KB-A | 厂商 / DFM 来源卡 | done | 已完成并入库，产物在 git，subagent 终止后可由 commit 复现 | `knowledge/sources/`：11 张厂商 / DFM / IPC 卡（commit `02f62d5`）+ 补卡 3 张（commit `7e0fddb`） |
+| KB-B | 器件 / EDA / 工具来源卡 | done | 已完成并入库，产物在 git，subagent 终止后可由 commit 复现 | `knowledge/sources/`：17 张器件 / EDA / 工具卡（commit `92d45a3`）；规则映射 `knowledge/rules/` 与索引 `knowledge/index.md` 在工作区待随后续 commit 入库 |
+| Profiles | 板厂能力 profile | done | 已完成并入库，产物在 git，subagent 终止后可由 commit 复现 | `profiles/README.md`、`profiles/jlc-2026-11.json`、`profiles/pcbway-2026-11.json`（commit `7878ef6`） |
+| Engine | L1 设计审查引擎 | done | 已完成并入库，产物在 git，subagent 终止后可由 commit 复现 | `design_review/`：5 个 py（commit `e59ea2a`、补丁 `b561137`）；规则契约 `design_review/rules.json`、`design_review/profile.schema.json`（commit `1806c65`）；L1 单测 `tests/test_design_review_rules.py` 在工作区待入库 |
+| Docs | 范围与验证文档 | done | 已完成并入库，产物在 git，subagent 终止后可由 commit 复现 | `docs/research/design-review-scope.md`、`docs/research/design-review-validation.md`（commit `fb6c2a2`）；本轮日志 `docs/devlog/2026-12-07-D02.md` |
+| D02测试与跑板 | 四块板冒烟与跑板记录 | running | 并行测试包进行中；产物路径已预留，结果回填并核对后由主控改 done | `runs/2026-12-07/D02-smoke/<name>/review.json`、`docs/research/design-review-runs-2026-12-07.md`（待测试包写入） |
+
+清理口径：本轮未删除任何文件；除标注「工作区待入库」的条目外，以上产物与 commit 均保留在本地仓库（未 push），subagent 终止后可由 commit 复现，不依赖会话存活。
