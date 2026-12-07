@@ -47,6 +47,12 @@ _key/<case_id>/key.json    # 盲键；目录 700，被测方不可读
 
 manifest 不记录源文件名、源工程名、作者或日期。
 
+`role` 词表（内核可识别）：`copper` / `gerber` / `drill` / `netlist` /
+`pad_truth` / `other`。非铜图形层（paste / silk / mask / outline / drawing）
+一律记 `gerber`，具体层义放在 `file_function`。角色判定先读文件头前 4KB 的
+`%TF.FileFunction` / `%TF.FilePolarity`（原文保留、不覆盖）；头属性缺失时才回退
+文件名启发式，文件名无语义时兜底 `gerber` 并注入中性 `FileFunction`。
+
 ### 1.4 允许随包提供的输入
 
 | 输入 | 默认 | 说明 |
@@ -124,8 +130,10 @@ case=... verdict=... codes=hit/total pos_ok=n/total fp=n exit=.. time=..s
   README / `.md` / `.txt` / 飞针测试表整体排除，不进盲包与 assisted；
 - `G04` 注释行与钻孔 `;` 注释里的导出器 / 版本 / 日期 / 作者行：删除，
   钻孔保留 `;TYPE` 等角色注释；
-- `%TO.*` 对象网络属性：剥除；`%TF.*` 头属性保留；层名映射只经
-  `%TF.FileFunction` 与 manifest 表达中性角色；
+- `%TO.*` 对象网络属性：剥除；`%TF` 头属性只保留层身份相关的
+  `%TF.FileFunction` / `%TF.FilePolarity`，其余（GenerationSoftware /
+  CreationDate / ProjectId 等）剥除；层名映射只经 `%TF.FileFunction` 与
+  manifest 表达中性角色；
 - assisted 版保留源文件名与 `%TO`，仅内部对照，**不进盲包**、不交被测方。
 
 ## 6. 已知限制（待 T4 / 主线处理）

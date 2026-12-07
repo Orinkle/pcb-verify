@@ -19,7 +19,8 @@
   文件，兜底磁盘名保留 ``Gerber_`` / ``Drill_`` 前缀（见 manifest 的
   ``disk_name``）；层身份只靠文件头 ``%TF.FileFunction`` 与 manifest 表达。
 - 删除 ``G04`` 注释行、README / ``.md`` / ``.txt`` 等文档、飞针测试表；
-- 剥掉 ``%TO.*`` 对象网络属性，保留 ``%TF.*`` 头属性；
+- 剥掉 ``%TO.*`` 对象网络属性与非身份 ``%TF``（软件 / 日期 / 工程 ID），
+  只保留 ``%TF.FileFunction`` / ``%TF.FilePolarity``；
 - pad-truth 默认不进盲包；netlist 默认可随包提供（合法输入）。
 
 只依赖标准库；UTF-8、LF、无 BOM。
@@ -47,7 +48,15 @@ _GERBER_EXTS = {
 _NET_EXTS = {".net"}
 
 _RE_TO = re.compile(r"^\s*%TO")
-_RE_TF_FF = re.compile(r"^\s*%TF\.FileFunction,")
+_RE_TF_FF_PREFIX = re.compile(r"^\s*%TF\.FileFunction,")
+_RE_TF_FF = re.compile(r"^\s*%TF\.FileFunction,([^*]+)\*%", re.MULTILINE)
+_RE_TF_FP = re.compile(r"^\s*%TF\.FilePolarity,")
+
+# 头属性方位词 → 中性 side 取值。
+_SIDE_TOKENS = {
+    "top": "top", "bot": "bottom", "bottom": "bottom",
+    "inr": "inner", "inner": "inner",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -70,12 +79,25 @@ def classify_file(name: str) -> str:
     return "other"
 
 
-def gerber_role(name: str) -> Tuple[str, Optional[str], Optional[str]]:
-    """返回 ``(role, file_function, side)``。
+def _side_from_ff(parts: List[str]) -> Optional[str]:
+    """从 FileFunction 分段里找 Top/Bot/Inr 方位词。"""
+    for tok in reversed(parts):
+        t = tok.strip().lower()
+        if t in _SIDE_TOKENS:
+            return _SIDE_TOKENS[t]
+    return None
 
-    role：copper / silkscreen / solder_mask / paste / outline / drawing / other。
-    file_function 为待写入文件头的中性 X2 属性值；源文件名不进入盲包。
-    """
+
+def _role_from_ff(ff: str) -> Tuple[str, Optional[str]]:
+    """按 X2 FileFunction 判定 role：铜层 copper，其余图形层一律 gerber。"""
+    parts = [p.strip() for p in ff.split(",") if p.strip()]
+    if parts and parts[0].lower() == "copper":
+        return "copper", _side_from_ff(parts)
+    return "gerber", _side_from_ff(parts)
+
+
+def _role_from_name(name: str) -> Tuple[str, Optional[str], Optional[str]]:
+    """文件名兜底启发式：头属性缺失时使用；非铜图形层 role 记 gerber。"""
     low = name.lower()
     side = "bottom" if "bottom" in low else "top"
     if "bottomlayer" in low:
@@ -85,16 +107,39 @@ def gerber_role(name: str) -> Tuple[str, Optional[str], Optional[str]]:
     if "innerlayer" in low:
         return "copper", "Copper,Inner", "inner"
     if "silkscreen" in low:
-        return "silkscreen", f"Silkscreen,{side.capitalize()}Side", side
+        return "gerber", f"Silkscreen,{side.capitalize()}Side", side
     if "soldermask" in low:
-        return "solder_mask", f"SolderMask,{side.capitalize()}Side", side
+        return "gerber", f"SolderMask,{side.capitalize()}Side", side
     if "paste" in low:
-        return "paste", f"Paste,{side.capitalize()}Side", side
+        return "gerber", f"Paste,{side.capitalize()}Side", side
     if "outline" in low or low.endswith(".gko"):
-        return "outline", "Profile,Outline", None
+        return "gerber", "Profile,Outline", None
     if "drawing" in low or low.endswith(".gdd"):
-        return "drawing", "Drawing,TopSide", None
-    return "other", None, None
+        return "gerber", "Drawing,TopSide", None
+    return "gerber", "Gerber,Unspecified", None
+
+
+def parse_file_function(text: str) -> Optional[str]:
+    """读文件头前 4KB，取 ``%TF.FileFunction,<值>*%`` 原文；没有返回 None。"""
+    match = _RE_TF_FF.search(text[:4096])
+    return match.group(1).strip() if match else None
+
+
+def resolve_gerber_role(
+    text: str, name: str
+) -> Tuple[str, Optional[str], Optional[str]]:
+    """返回 ``(role, file_function, side)``。
+
+    优先解析文件头真实 ``%TF.FileFunction``（保留原文，不覆盖）；头属性缺失时
+    回退文件名启发式。role 词表：``copper`` / ``gerber`` / ``other``；非铜图形
+    层（paste / silk / mask / outline / drawing）一律记 ``gerber``，层义放在
+    ``file_function`` 字段。
+    """
+    header_ff = parse_file_function(text)
+    if header_ff:
+        role, side = _role_from_ff(header_ff)
+        return role, header_ff, side
+    return _role_from_name(name)
 
 
 # ---------------------------------------------------------------------------
@@ -103,7 +148,9 @@ def gerber_role(name: str) -> Tuple[str, Optional[str], Optional[str]]:
 
 
 def scrub_gerber(text: str, file_function: Optional[str]) -> str:
-    """剥 ``G04`` 注释与 ``%TO`` 网络属性；缺 ``FileFunction`` 头时注入中性值。"""
+    """剥 ``G04`` 注释、``%TO`` 网络属性与非身份 ``%TF``（软件/日期/工程 ID）；
+    保留 ``FileFunction`` / ``FilePolarity``；缺 ``FileFunction`` 头时注入中性值。
+    """
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     out: List[str] = []
     have_ff = False
@@ -114,8 +161,13 @@ def scrub_gerber(text: str, file_function: Optional[str]) -> str:
             continue
         if _RE_TO.match(line):
             continue
-        if _RE_TF_FF.match(line):
-            have_ff = True
+        if line.lstrip().startswith("%TF"):
+            if _RE_TF_FF_PREFIX.match(line):
+                have_ff = True
+            elif _RE_TF_FP.match(line):
+                pass  # 极性属层身份，保留
+            else:
+                continue  # GenerationSoftware / CreationDate / ProjectId 等泄漏属性
         if stripped.startswith("%MO") and mo_index is None:
             mo_index = len(out)
         out.append(line)
@@ -293,8 +345,8 @@ def build_blind(
             gerber_n += 1
             canon = f"L{gerber_n:02d}.gbr"
             disk = f"Gerber_{canon}"
-            role, ff, side = gerber_role(full.name)
             text = full.read_text(encoding="utf-8", errors="replace")
+            role, ff, side = resolve_gerber_role(text, full.name)
             scrubbed = scrub_gerber(text, ff)
             (pkg_dir / disk).write_text(
                 scrubbed, encoding="utf-8", newline="\n")

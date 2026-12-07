@@ -74,6 +74,33 @@ _PAD_TRUTH = json.dumps({
               "x": 50, "y": 150, "ref": "J1"}],
 })
 
+_UCAMCO_COPPER = """%FSLAX45Y45*%
+%MOMM*%
+%TF.GenerationSoftware,KiCad,Pcbnew,8.99*%
+%TF.CreationDate,2024-03-11T18:45:51+01:00*%
+%TF.ProjectId,kit-dev-coldfire-xilinx_5213,6b69,2*%
+%TF.FileFunction,Copper,L4,Bot*%
+%TF.FilePolarity,Positive*%
+%ADD10C,0.5*%
+G01X10000Y10000D03*
+M02*
+"""
+
+_UCAMCO_PASTE = """%FSLAX45Y45*%
+%MOMM*%
+%TF.FileFunction,Paste,Bot*%
+%TF.FilePolarity,Positive*%
+%ADD10C,0.5*%
+M02*
+"""
+
+_GENERIC_GERBER = """%FSLAX45Y45*%
+%MOMM*%
+%ADD10C,0.5*%
+G01X10000Y10000D03*
+M02*
+"""
+
 
 def _make_source(tmp: Path) -> Path:
     src = tmp / "src"
@@ -140,6 +167,55 @@ class TestSanitize(unittest.TestCase):
             self.assertTrue(key["expected"]["clean"])
             self.assertEqual(key["expected"]["codes"], [])
             self.assertIn("pad-truth.json", key["withheld"])
+
+    def test_role_reads_header_ucamco_style(self) -> None:
+        # 文件名无语义，层身份只由头属性决定；铜层 role=copper 并保留原文
+        # FileFunction；非铜图形层 role=gerber，层义留在 file_function。
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            src = tmp / "src"
+            src.mkdir()
+            (src / "board-l4.gbr").write_text(_UCAMCO_COPPER, encoding="utf-8", newline="\n")
+            (src / "board-paste.gbr").write_text(_UCAMCO_PASTE, encoding="utf-8", newline="\n")
+            out = tmp / "blind"
+            sanitize.build_blind(src, out, seed="u1", clean=True,
+                                 created_at=CREATED_AT)
+            manifest = json.loads((out / "package" / "manifest.json")
+                                  .read_text(encoding="utf-8"))
+            gerbers = {f["file_function"]: f for f in manifest["files"]
+                       if f["kind"] == "gerber"}
+            copper = gerbers["Copper,L4,Bot"]
+            self.assertEqual(copper["role"], "copper")
+            self.assertEqual(copper["side"], "bottom")
+            paste = gerbers["Paste,Bot"]
+            self.assertEqual(paste["role"], "gerber")
+            self.assertEqual(paste["side"], "bottom")
+
+            copper_text = (out / "package" / copper["disk_name"]).read_text(
+                encoding="utf-8")
+            self.assertIn("%TF.FileFunction,Copper,L4,Bot*%", copper_text)
+            # 泄漏性 TF（软件 / 日期 / 工程 ID）已剥，工程名不进 manifest。
+            self.assertNotIn("GenerationSoftware", copper_text)
+            self.assertNotIn("CreationDate", copper_text)
+            self.assertNotIn("ProjectId", copper_text)
+            self.assertNotIn("coldfire", json.dumps(manifest, ensure_ascii=False))
+
+    def test_fallback_role_when_header_missing(self) -> None:
+        # 头属性缺失且文件名无语义：兜底 role=gerber，注入中性 FileFunction。
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            src = tmp / "src"
+            src.mkdir()
+            (src / "layer-x.gbr").write_text(_GENERIC_GERBER, encoding="utf-8", newline="\n")
+            out = tmp / "blind"
+            sanitize.build_blind(src, out, seed="f1", clean=True,
+                                 created_at=CREATED_AT)
+            manifest = json.loads((out / "package" / "manifest.json")
+                                  .read_text(encoding="utf-8"))
+            entry = [f for f in manifest["files"] if f["kind"] == "gerber"][0]
+            self.assertEqual(entry["role"], "gerber")
+            text = (out / "package" / entry["disk_name"]).read_text(encoding="utf-8")
+            self.assertIn("%TF.FileFunction,Gerber,Unspecified*%", text)
 
     def test_idempotent_same_seed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
