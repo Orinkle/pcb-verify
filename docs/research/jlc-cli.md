@@ -86,15 +86,18 @@ Get-ChildItem 'C:\Program Files','C:\Program Files (x86)',`
 定位到可执行文件后，调用形态（路径含空格必须加引号）：
 
 ```powershell
-# doctor 探测
-& "C:\Users\<user>\AppData\Local\Programs\LCEDA-Pro\lceda-pro.exe" doctor
+# 方式一：直接按安装目录调用 exe（示例路径，按实际安装位置替换）
+& "$env:LOCALAPPDATA\Programs\lceda-pro\lceda-pro.exe" doctor
+
+# 方式二：把安装目录加入 PATH 后，直接用命令名
+lceda-pro doctor
 
 # headless 打开工程
-& "C:\Users\<user>\AppData\Local\Programs\LCEDA-Pro\lceda-pro.exe" `
+& "$env:LOCALAPPDATA\Programs\lceda-pro\lceda-pro.exe" `
   open --path "D:\proj\MyBoard.eprj3" --headless true
 
 # 执行导出脚本
-& "C:\Users\<user>\AppData\Local\Programs\LCEDA-Pro\lceda-pro.exe" `
+& "$env:LOCALAPPDATA\Programs\lceda-pro\lceda-pro.exe" `
   invoke --session <id> --ext-uuid eda `
   --code-file "D:\repo\scripts\export.js" `
   --args '{\"dir\":\"D:\\out\\\"}' --timeout 300000
@@ -125,7 +128,8 @@ powershell.exe -NoProfile -Command "Get-Command lceda-pro -ErrorAction SilentlyC
 
 - WSL：`command -v lceda-pro / lceda / easyeda-pro` 均无命中，`/opt/lceda-pro*` 不存在 →
   真实导出分支 `blocked`（`cli-not-found`）。
-- Windows：`Get-Command lceda-pro` 无命中；`%LOCALAPPDATA%\LCEDA-Pro` 下只有
-  `cache.model.*` / `cache.x64.*` / `updater` 缓存目录，未发现可执行文件 →
+- Windows：`Get-Command lceda-pro` 无命中；`C:\Program Files`、`C:\Program Files (x86)`、
+  `%LOCALAPPDATA%\LCEDA-Pro` 下均未找到 `*.exe`；该 AppData 目录只有
+  `cache.model.*` / `cache.x64.*` / `updater` 缓存目录 → 客户端本体未安装或装在别处，
   真实导出分支 `blocked`（`exe-not-found`）。
-- 因此本仓库只交付 mock 信封证据；未伪造任何真实导出成功记录。
+- 因此本仓库只交付 mock 信封证据；不安装客户端、不驱动 GUI，未伪造任何真实导出成功记录。

@@ -27,7 +27,8 @@
     "status": "blocked",
     "wsl": "cli-not-found",
     "windows": "exe-not-found",
-    "reason": "WSL 与 Windows 侧均未探测到 lceda-pro 可执行文件；未伪造真实导出成功"
+    "windows_dir_hint": "%LOCALAPPDATA%\\LCEDA-Pro（仅缓存目录，无 *.exe）",
+    "reason": "未安装/不在 PATH：WSL 无 PATH 命中；Windows PATH 无 lceda-pro，Program Files、Program Files (x86) 与 %LOCALAPPDATA%\\LCEDA-Pro 下均无 *.exe，仅发现 AppData\\Local\\LCEDA-Pro 缓存目录；客户端本体未装或装在别处。未安装客户端、未驱动 GUI，未伪造真实导出成功。"
   },
   "coverage": {
     "declared": 719,

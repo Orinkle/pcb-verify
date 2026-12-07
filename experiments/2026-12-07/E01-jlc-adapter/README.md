@@ -70,9 +70,10 @@ powershell.exe -NoProfile -Command "Get-Command lceda-pro -ErrorAction SilentlyC
 - 真实 CLI 探测：
   - WSL：`lceda-pro / lceda / easyeda-pro` 在 PATH 均无命中，`/opt/lceda-pro*`
     不存在 → `blocked`（`cli-not-found`）。
-  - Windows：`Get-Command lceda-pro` 无命中；`%LOCALAPPDATA%\LCEDA-Pro` 下只有
-    `cache.model.*` / `cache.x64.*` / `updater` 缓存目录，未发现可执行文件 →
-    `blocked`（`exe-not-found`）。
+  - Windows：`Get-Command lceda-pro` 无命中；`C:\Program Files`、
+    `C:\Program Files (x86)`、`%LOCALAPPDATA%\LCEDA-Pro` 下均未找到 `*.exe`，
+    该 AppData 目录只有 `cache.model.*` / `cache.x64.*` / `updater` 缓存目录
+    → 客户端本体未装或装在别处，`blocked`（`exe-not-found`）。
 - 逐条记录见 `results.jsonl`，汇总指标见 `score.json`。
 
 ## 结论

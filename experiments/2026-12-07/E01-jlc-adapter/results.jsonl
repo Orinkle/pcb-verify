@@ -9,4 +9,4 @@
 {"case": "coverage-719-8", "command": "python3 -m tools.jlc coverage --pad-truth <json>", "ok": true, "elapsed_s": 0.002, "note": "声明 719 / 实际 8，ratio=8/719"}
 {"case": "inspect-fixture-blink", "command": "python3 -m tools.jlc inspect-eprj3 --project fixtures/blink", "ok": true, "elapsed_s": 0.003, "note": "只读解析夹具 .eprj3 目录结构"}
 {"case": "probe-real-wsl", "command": "command -v lceda-pro lceda easyeda-pro", "ok": false, "elapsed_s": 0.0, "note": "WSL 内 PATH 无命中，/opt/lceda-pro* 不存在；真实导出分支 blocked (cli-not-found)"}
-{"case": "probe-real-windows", "command": "powershell.exe -NoProfile -Command \"Get-Command lceda-pro ...\"", "ok": false, "elapsed_s": 0.0, "note": "Windows PATH 无命中；%LOCALAPPDATA%\\LCEDA-Pro 仅缓存目录，无可执行文件；真实导出分支 blocked (exe-not-found)，未驱动 GUI"}
+{"case": "probe-real-windows", "command": "powershell.exe -NoProfile -Command \"Get-Command lceda-pro ...\"", "ok": false, "elapsed_s": 0.0, "note": "Windows PATH 无命中；Program Files、Program Files (x86) 与 %LOCALAPPDATA%\\LCEDA-Pro 下均无 *.exe，仅缓存目录；真实导出分支 blocked (exe-not-found)，未安装客户端、未驱动 GUI"}
