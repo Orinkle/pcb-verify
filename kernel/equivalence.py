@@ -149,6 +149,9 @@ def check(
     # 全是非铜层，重建侧为空。此时计数检查不得给 pass（0==0 不算通过）。
     empty_parse = raw_gerber > 0 and (
         copper_count == 0 or rebuilt_pads_total == 0)
+    # 无网表且无 pad-truth：计数类检查没有真值可比，降级 unverified，
+    # 不再按 expected 0 / rebuilt N 判 fail 并出计数 mismatch finding。
+    no_truth = not truth.nets and not truth.pad_truth
 
     # ------------------------------------------------------------------
     # 真值焊盘 -> 重建分组映射
@@ -266,6 +269,9 @@ def check(
         pad_status = "unverified"
         pad_detail = ("empty parse: rebuilt side has no copper/pad; "
                       "pad count unverified")
+    elif no_truth:
+        pad_status = "unverified"
+        pad_detail = "no truth to compare"
     elif pad_count_ok:
         pad_status, pad_detail = "pass", "OK"
     else:
@@ -279,7 +285,7 @@ def check(
         "detail": pad_detail,
         "finding_ids": [],
     }
-    if not pad_count_ok and not empty_parse:
+    if not pad_count_ok and not empty_parse and not no_truth:
         _add_finding(
             code="PAD_COUNT_MISMATCH",
             detector=_DETECTOR,
@@ -298,6 +304,9 @@ def check(
         multi_status = "unverified"
         multi_detail = ("empty parse: rebuilt side has no copper/pad; "
                         "multi-pin net count unverified")
+    elif no_truth:
+        multi_status = "unverified"
+        multi_detail = "no truth to compare"
     elif multi_ok:
         multi_status, multi_detail = "pass", "OK"
     else:
@@ -311,7 +320,7 @@ def check(
         "detail": multi_detail,
         "finding_ids": [],
     }
-    if not multi_ok and not empty_parse:
+    if not multi_ok and not empty_parse and not no_truth:
         _add_finding(
             code="MULTI_PIN_NET_COUNT_MISMATCH",
             detector=_DETECTOR,
@@ -331,6 +340,9 @@ def check(
         dist_status = "unverified"
         dist_detail = ("empty parse: rebuilt side has no copper/pad; "
                        "net size distribution unverified")
+    elif no_truth:
+        dist_status = "unverified"
+        dist_detail = "no truth to compare"
     elif dist_ok:
         dist_status, dist_detail = "pass", "OK"
     else:
@@ -344,7 +356,7 @@ def check(
         "detail": dist_detail,
         "finding_ids": [],
     }
-    if not dist_ok and not empty_parse:
+    if not dist_ok and not empty_parse and not no_truth:
         _add_finding(
             code="NET_SIZE_DISTRIBUTION_MISMATCH",
             detector=_DETECTOR,

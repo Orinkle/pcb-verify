@@ -1,4 +1,4 @@
-"""真值覆盖率（pad-truth coverage）自测。"""
+"""真值覆盖率（pad-truth coverage）与 Mode B 无真值计数降级自测。"""
 
 import unittest
 
@@ -108,6 +108,28 @@ class TestPadTruthCoverage(unittest.TestCase):
         self.assertEqual(checks["pad_truth_coverage"]["status"], "pass")
         self.assertEqual(checks["pad_truth_coverage"]["expected"], 6)
         self.assertNotIn("PAD_TRUTH_COVERAGE", _codes(result))
+
+
+class TestModeBNoTruth(unittest.TestCase):
+    def test_counts_unverified_no_mismatch_finding(self) -> None:
+        truth = Truth(nets={}, pin_net={}, pad_truth={}, has_pad_truth=False)
+        build = _build([
+            [_ref(1.27, 3.81, 0), _ref(5.3426, 3.81, 1)],
+            [_ref(3.81, 3.81, 2), _ref(8.1001, 3.81, 3)],
+        ])
+        result = equivalence.check(build, truth, VIEW)
+        checks = {c["id"]: c for c in result.checks}
+        for cid in ("pad_count", "multi_pin_net_count", "net_size_distribution"):
+            self.assertEqual(checks[cid]["status"], "unverified", cid)
+            self.assertEqual(checks[cid]["detail"], "no truth to compare")
+        self.assertEqual(checks["pad_truth_coverage"]["status"], "unverified")
+        for code in ("PAD_COUNT_MISMATCH", "MULTI_PIN_NET_COUNT_MISMATCH",
+                     "NET_SIZE_DISTRIBUTION_MISMATCH"):
+            self.assertNotIn(code, _codes(result))
+        # 既有 Mode B 降级行为不变：映射不可核验留痕。
+        self.assertIn("AMBIGUOUS_NET_MAPPING", _codes(result))
+        self.assertEqual(result.verdict, "blocked")
+        self.assertEqual(result.exit_code, 3)
 
 
 if __name__ == "__main__":
