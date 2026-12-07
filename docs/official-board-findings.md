@@ -1,75 +1,109 @@
-# 294 官方板 findings 标定报告（首版 precision）
+# 294 官方板 findings 标定报告（历史 17 条 + 末版 13 条）
 
 > 角色：verify（测量尺标定）。日期：2026-12-07（Asia/Shanghai）。本文件只做缺陷真伪标定；
 > 取数与导出实测见 `docs/official-board.md`（W8 记录，互相引用，不改写对方）。
+> 两套口径并存：归档 17 条是旧内核历史结果，末版 13 条是 HEAD `9684e93` + `--diagnostic`
+> 复跑的当前结果；precision 分别计算，不混分母。
 
-## 1. 方法
+## 1. 方法与环境
 
-- **标定对象**：`out/eval/official_rev3/findings.json` 归档的 17 条 findings（其
-  run-manifest 记录产出 commit `7a36610`，旧内核）。本报告逐条回到 Gerber/DRL/网表原文取证。
-- **复核命令**（当前 HEAD `acf8695`，Python 3.14.4，仅标准库）：
+- **生产包**（仓库外，只读）：`official/rev3-4layer-out/`。参与文件：铜层
+  `Gerber_TopLayer.GTL` / `Gerber_BottomLayer.GBL` / `Gerber_InnerLayer1.G1` /
+  `Gerber_InnerLayer2.G2`；钻孔 `Drill_PTH_Through.DRL` / `Drill_PTH_Through_Via.DRL` /
+  `Drill_NPTH_Through.DRL`；`netlist.net`（Protel2，74 网络 / 687 引脚）；
+  `pad-truth.json`（padCount 719，仅 8 条样本坐标）；`pnp.csv`（295 件 / 719 引脚）。
+- **末版复跑命令**（HEAD `9684e93`，Python 3.14.4，仅标准库，Mode A / observe）：
 
   ```bash
-  python3 -m kernel.cli --package .../official/rev3-4layer-out \
+  python3 -m kernel.cli --package .../rev3-4layer-out \
       --truth .../rev3-4layer-out/netlist.net \
       --pad-truth .../rev3-4layer-out/pad-truth.json \
-      --out out/calib-294
+      --out out/calib-294-final --diagnostic
   ```
 
-  复跑产出 13 条（4 DANGLING_TRACK / 2 DRILL_HIT_UNMATCHED / 4 MISSING_VIA /
-  1 MULTI_PIN_NET_COUNT_MISMATCH / 1 NET_SIZE_DISTRIBUTION_MISMATCH / 1 PAD_COUNT_MISMATCH）。
-- **diagnostic 参数**：`kernel/cli.py` 当前无 `--diagnostic`（grep 0 命中），T4 尚未加入，
-  故未做第二次复跑；若后续加入需对齐计数并补记日志。
-- **参与文件**：铜层 `Gerber_TopLayer.GTL` / `Gerber_BottomLayer.GBL` /
-  `Gerber_InnerLayer1.G1` / `Gerber_InnerLayer2.G2`；钻孔 `Drill_PTH_Through.DRL` /
-  `Drill_PTH_Through_Via.DRL` / `Drill_NPTH_Through.DRL`；`netlist.net`（Protel2，
-  74 网络 / 687 引脚）；`pad-truth.json`（padCount 719，仅 8 条样本坐标）；`pnp.csv`
-  （295 件 / 719 引脚）。
-- **取证脚本**：`out/probe/probe_t2*.py`（`out/` 已 gitignore，不入库）。
+  manifest 实测：policy 1.1.3，exit 0，verdict `not_equivalent`，13 条 findings，
+  `unsupported=[]`，`DRILL_FEATURE_UNSUPPORTED=0`，耗时 17.82s / peak RSS 52.5MB。
+- **归档 17 条**：`out/eval/official_rev3/findings.json`，manifest 记录产出 commit
+  `7a36610`（旧内核，G85 遇错中断整文件解析）。
 - **判定口径**：TP=几何/网表事实支持「确实缺孔/缺盘/断网/悬空」；FP=证明这里本该如此
   （封装叠层、机械盘、无网络盘等）；待定=证据不足或需设计意图。坐标 mm、3 位小数；
-  证据路径相对生产包根目录。
+  证据路径相对生产包根目录。取证脚本在 `out/probe/`（gitignore，不入库）。
 
-## 2. 逐条标定
+## 2. 末版 13 条逐条标定（当前口径）
 
 | id | code | 坐标 (mm) | 判定 | 证据（文件:行 / 邻近图元） | 说明 |
 |---|---|---|---|---|---|
-| F000001 | DANGLING_TRACK | (46.010, -30.280) | 待定 | `Gerber_TopLayer.GTL:5638-5639` 短桩 w=0.254mm，(46.010,-30.280)→(46.010,-30.539)；邻近长圆盘 (46.010,-29.532) D30/O 0.27×1.5 `GTL:6428`，中心距 0.747mm；下方平行走线 `GTL:5284-5285` y=-30.572，垂距 0.033mm；0.02mm 内无盘/孔/走线相接 | 桩端既未确认落盘，也不能排除是相邻长圆盘边缘贴合未被吸附；缺网络归属定论 |
+| F000001 | DANGLING_TRACK | (46.010, -30.280) | 待定 | `GTL:5639` 短桩 w=0.254mm，(46.010,-30.280)→(46.010,-30.539)；邻近长圆盘 (46.010,-29.532) D30/O 0.27×1.5 `GTL:6428`，中心距 0.747mm；下方平行走线 `GTL:5284-5285` y=-30.572，垂距 0.033mm；0.02mm 内无盘/孔/走线相接 | 桩端既未确认落盘，也不能排除长圆盘边缘贴合未被吸附；缺网络归属定论 |
 | F000002 | DANGLING_TRACK | (46.010, -30.539) | 待定 | 同 F000001 走线另一端（`GTL:5639` 终点） | 同 F000001 |
-| F000003 | DANGLING_TRACK | (53.257, -31.532) | 待定 | `GTL:5674-5675` 短桩 w=0.254mm；左盘 (52.510,-31.532) D29/O 1.5×0.27 `GTL:6415`，中心距 0.747mm | 同 F000001：边缘贴合嫌疑与真实悬空均未能排除 |
+| F000003 | DANGLING_TRACK | (53.257, -31.532) | 待定 | `GTL:5675` 短桩 w=0.254mm；左盘 (52.510,-31.532) D29/O 1.5×0.27 `GTL:6415`，中心距 0.747mm | 边缘贴合嫌疑与真实悬空均未能排除 |
 | F000004 | DANGLING_TRACK | (53.516, -31.532) | 待定 | 同 F000003 走线另一端；右盘/孔 (54.510,-31.582) D37/C 0.521 `GTL:6598`，中心距 0.995mm，PTH DRL 同点 | 同 F000003 |
-| F000005 | DRILL_FEATURE_UNSUPPORTED | (43.935, -43.215) | FP（能力留痕） | `Drill_PTH_Through.DRL:398` `X43.93507Y-43.21476G85X43.93507Y-43.91476`；J1（USB-C 16PIN 卧贴，`pnp.csv`）外壳固定槽，属连接器正常结构 | 旧内核遇 G85 抛 UnsupportedFeature 并中断整文件解析；该 finding 是解析能力留痕，不是板级缺陷。建议此类 code 单列、不计入缺陷 precision 分母 |
-| F000006 | DRILL_HIT_UNMATCHED | (45.370, -44.085) | FP | `Drill_NPTH_Through.DRL:13`，文件头 `;TYPE=NON_PLATED`，T01 0.70002mm；四层铜层同点 0.35mm 内无任何闪片 | 非镀机械安装孔，设计上不镀铜、无铜皮，未匹配闪片属正常；检测器应把 NPTH 排除出该判定 |
-| F000007 | DRILL_HIT_UNMATCHED | (51.150, -44.085) | FP | `Drill_NPTH_Through.DRL:14`，同上，T01 0.70002mm | 同 F000006 |
-| F000008 | MISSING_VIA | (43.935, -43.565) | FP | 槽孔 `PTH DRL:398` 中点 (43.93507,-43.56476)；四层闪片 O 1.1×1.9：`GBL:6378` / `G1:11140` / `G2:11819` / `GTL:5785` | 槽孔在源钻孔文件中存在；旧内核解析中断未纳入 drill 集合，被形态二误判为「多层闪片无孔」。当前内核已解析直线槽，但槽闪片尚未参与钻孔对齐（见 §6） |
-| F000009 | MISSING_VIA | (43.935, -47.765) | FP | 槽孔 `PTH DRL:400`；四层闪片 O 1.2×1.6：`GBL:6381` / `G1:11143` / `G2:11822` / `GTL:5788` | 同 F000008 |
-| F000010 | MISSING_VIA | (52.585, -43.565) | FP | 槽孔 `PTH DRL:399`；四层闪片 O 1.1×1.9：`GBL:6379` / `G1:11141` / `G2:11820` / `GTL:5786` | 同 F000008 |
-| F000011 | MISSING_VIA | (52.585, -47.765) | FP | 槽孔 `PTH DRL:401`；四层闪片 O 1.2×1.6：`GBL:6382` / `G1:11144` / `G2:11823` / `GTL:5789` | 同 F000008 |
-| F000012 | MISSING_VIA | (93.726, -33.020) | FP | J2.1（网表 3V3）通孔引脚；`PTH DRL:403` T03 1.10002mm；四层盘 R1.7×1.7：`GBL:6384` / `G1:11146` / `G2:11825` / `GTL:5832` | 孔在源 PTH 文件中存在，旧内核被前序 G85 中断而漏解析；`pnp.csv` 记 J2 为 1×4P 2.54 排针通孔件 |
-| F000013 | MISSING_VIA | (93.726, -35.560) | FP | J2.2（SWDIO）`PTH DRL:404`；四层盘：`GBL:6386` / `G1:11148` / `G2:11827` / `GTL:5834`（C1.7） | 同 F000012 |
-| F000014 | MISSING_VIA | (93.726, -38.100) | FP | J2.3（SWCLK）`PTH DRL:405`；四层盘：`GBL:6387` / `G1:11149` / `G2:11828` / `GTL:5835` | 同 F000012 |
-| F000015 | MISSING_VIA | (93.726, -40.640) | FP | J2.4（GND）`PTH DRL:406`；四层盘：`GBL:6388` / `G1:11150` / `G2:11829` / `GTL:5836` | 同 F000012 |
-| F000016 | NET_SIZE_DISTRIBUTION_MISMATCH | — | 待定 | 真值 74 网络；归档重建 130 组 / 56 个单点组，当前内核 106 组；分布首尾不符（最大 38→36、次大 19→18，尾部多出 1 点组） | 聚合项，偏差可追溯到钻孔漏匹配、铺铜连通与长圆盘吸附等检测器侧缺口；缺逐盘网络真值，无法排除真实断网，也不能据此判板级缺陷 |
-| F000017 | PAD_COUNT_MISMATCH | 687 / 743 | 待定 | 真值侧 687（网表引脚）；归档重建 743，当前内核 727；旁证口径：pnp 719 引脚、pad-truth padCount 719、GTS 闪片 719 | 重建侧把未匹配钻孔的 PTH 多层闪片重复计入；无完整焊盘坐标真值，不能判为板上缺盘。口径差（687 vs 719 的 32 个引脚）待对账 |
+| F000005 | DRILL_HIT_UNMATCHED | (45.370, -44.085) | FP | `Drill_NPTH_Through.DRL:13`，文件头 `;TYPE=NON_PLATED`，T01 0.70002mm；四层铜层同点 0.35mm 内无任何闪片 | 非镀机械安装孔，设计上不镀铜、无铜皮，未匹配闪片属正常；检测器应把 NPTH 排除出该判定 |
+| F000006 | DRILL_HIT_UNMATCHED | (51.150, -44.085) | FP | `Drill_NPTH_Through.DRL:14`，同上，T01 0.70002mm | 同 F000005 |
+| F000007 | MISSING_VIA | (43.935, -43.565) | FP | 槽孔 `PTH DRL:398` (43.935,-43.215)→(43.935,-43.915)，dia 0.6；四层闪片 O 1.1×1.9：`GBL:6378` / `G1:11140` / `G2:11819` / `GTL:5785`；闪片到槽段距离 0.000mm | J1（USB-C 16PIN 卧贴，`pnp.csv`）外壳固定槽，属连接器正常结构。检测器缺口：形态二只比对圆孔命中，Slot 对象未纳入钻-盘对齐，故仍误报 |
+| F000008 | MISSING_VIA | (43.935, -47.765) | FP | 槽孔 `PTH DRL:400`；四层闪片 O 1.2×1.6：`GBL:6381` / `G1:11143` / `G2:11822` / `GTL:5788`；到槽段距离 0.000mm | 同 F000007 |
+| F000009 | MISSING_VIA | (52.585, -43.565) | FP | 槽孔 `PTH DRL:399`；四层闪片 O 1.1×1.9：`GBL:6379` / `G1:11141` / `G2:11820` / `GTL:5786`；到槽段距离 0.000mm | 同 F000007 |
+| F000010 | MISSING_VIA | (52.585, -47.765) | FP | 槽孔 `PTH DRL:401`；四层闪片 O 1.2×1.6：`GBL:6382` / `G1:11144` / `G2:11823` / `GTL:5789`；到槽段距离 0.000mm | 同 F000007 |
+| F000011 | MULTI_PIN_NET_COUNT_MISMATCH | 74 / 76 | 待定 | 真值 74 个多引脚网络，重建 76 个多引脚组；单层小组成员存在跨盘远距配对：G17 `(45.860,-43.015)`–`(54.181,-45.720)`、G24 `(49.009,-39.318)`–`(49.010,-38.032)`、G39 `(52.510,-35.532)`–`(53.475,-38.569)`、G76 `(52.510,-36.532)`–`(55.237,-38.307)`、G78/G79 三颗 Top 盘分组 | 多出的 2 组更像连通/分组假象（与悬空、铺铜连通缺口同源）；缺逐盘网络真值，无法排除真实拆网，也不能据此判板级缺陷 |
+| F000012 | NET_SIZE_DISTRIBUTION_MISMATCH | — | 待定 | 真值 74 网络；当前重建 106 组，分布首尾不符（最大 38→36、次大 19→18），尾部多出 1 点组与 1 个 0 点组 | 聚合项，偏差可追溯到钻孔/槽孔匹配、铺铜连通与长圆盘吸附等检测器侧缺口；缺逐盘网络真值，无法排除真实断网 |
+| F000013 | PAD_COUNT_MISMATCH | 687 / 727 | 待定 | 真值侧 687（网表引脚）；重建 727；旁证口径：pnp 719 引脚、pad-truth padCount 719、GTS 闪片 719 | 重建侧把未匹配钻孔的 PTH 多层闪片重复计入；无完整焊盘坐标真值，不能判为板上缺盘。687 vs 719 的 32 个引脚口径差待对账 |
 
-## 3. 首版 precision
+### 末版 precision（当前口径）
 
-- 计数：TP=0，FP=11，待定=6（待定不计入分母）。
-- 全口径 precision = TP/(TP+FP) = 0/11 = **0.000**。
-- 若把 `DRILL_FEATURE_UNSUPPORTED`（解析能力留痕，非缺陷信号）剔出缺陷分母：缺陷类 FP=10、TP=0，precision = 0/10 = **0.000**。
-- 本轮 17 条中没有一条被几何/网表事实证实为真实板级缺陷；10 条 FP 源于检测器对机械孔、连接器槽/针孔的匹配缺口，6 条待定需补真值后复核。
+- 计数：**TP=0，FP=6，待定=7**（待定不计入分母）。
+- precision = TP/(TP+FP) = 0/6 = **0.000**。
+- 本轮 13 条中没有一条被几何/网表事实证实为真实板级缺陷；6 条 FP 是检测器对机械孔、
+  连接器外壳槽的匹配缺口，7 条待定需补真值后复核。
 
-## 4. 按 code 分布
+### 按 code 分布（末版）
 
 | code | 条数 | TP | FP | 待定 |
 |---|---:|---:|---:|---:|
-| MISSING_VIA | 8 | 0 | 8 | 0 |
 | DANGLING_TRACK | 4 | 0 | 0 | 4 |
 | DRILL_HIT_UNMATCHED | 2 | 0 | 2 | 0 |
-| DRILL_FEATURE_UNSUPPORTED | 1 | 0 | 1 | 0 |
+| MISSING_VIA | 4 | 0 | 4 | 0 |
+| MULTI_PIN_NET_COUNT_MISMATCH | 1 | 0 | 0 | 1 |
 | NET_SIZE_DISTRIBUTION_MISMATCH | 1 | 0 | 0 | 1 |
 | PAD_COUNT_MISMATCH | 1 | 0 | 0 | 1 |
-| **合计** | **17** | **0** | **11** | **6** |
+| **合计** | **13** | **0** | **6** | **7** |
+
+## 3. 归档 17 条历史标定（历史口径，保留备查）
+
+历史计数：TP=0，FP=11，待定=6；precision = 0/11 = **0.000**（若把
+`DRILL_FEATURE_UNSUPPORTED` 能力留痕剔出缺陷分母：0/10 = **0.000**）。证据沿用 §2，
+下表只给历史判定与末版去向。
+
+| 归档 id | code | 坐标 (mm) | 历史判定 | 末版去向 |
+|---|---|---|---|---|
+| F000001 | DANGLING_TRACK | (46.010, -30.280) | 待定 | → 末版 F000001 |
+| F000002 | DANGLING_TRACK | (46.010, -30.539) | 待定 | → 末版 F000002 |
+| F000003 | DANGLING_TRACK | (53.257, -31.532) | 待定 | → 末版 F000003 |
+| F000004 | DANGLING_TRACK | (53.516, -31.532) | 待定 | → 末版 F000004 |
+| F000005 | DRILL_FEATURE_UNSUPPORTED | (43.935, -43.215) | FP（能力留痕） | **消失**（见 §4） |
+| F000006 | DRILL_HIT_UNMATCHED | (45.370, -44.085) | FP | → 末版 F000005 |
+| F000007 | DRILL_HIT_UNMATCHED | (51.150, -44.085) | FP | → 末版 F000006 |
+| F000008 | MISSING_VIA | (43.935, -43.565) | FP | → 末版 F000007 |
+| F000009 | MISSING_VIA | (43.935, -47.765) | FP | → 末版 F000008 |
+| F000010 | MISSING_VIA | (52.585, -43.565) | FP | → 末版 F000009 |
+| F000011 | MISSING_VIA | (52.585, -47.765) | FP | → 末版 F000010 |
+| F000012 | MISSING_VIA | (93.726, -33.020) | FP | **消失**（见 §4） |
+| F000013 | MISSING_VIA | (93.726, -35.560) | FP | **消失**（见 §4） |
+| F000014 | MISSING_VIA | (93.726, -38.100) | FP | **消失**（见 §4） |
+| F000015 | MISSING_VIA | (93.726, -40.640) | FP | **消失**（见 §4） |
+| F000016 | NET_SIZE_DISTRIBUTION_MISMATCH | — | 待定 | → 末版 F000012 |
+| F000017 | PAD_COUNT_MISMATCH | 687 / 743 | 待定 | → 末版 F000013 |
+
+## 4. 17→13 映射与消失原因
+
+实测：归档 17 条中 **5 条消失**、**1 条新增**、12 条延续到末版（17 − 5 + 1 = 13）。
+
+| 归档 id | 消失 / 新增 | 原因（提交链） |
+|---|---|---|
+| F000005 DRILL_FEATURE_UNSUPPORTED | 消失 | G85 直线槽已解析为 `Slot`（`b330c23`）；policy 1.1.3（`acf8695`）把直线槽移出 unsupported 清单；末版 `unsupported=[]`，诊断计数 `DRILL_FEATURE_UNSUPPORTED=0` |
+| F000012–15 MISSING_VIA（J2.1–4） | 消失 | 槽孔解析不再中断整文件，`Drill_PTH_Through.DRL` 的 T03 四孔正常入表并与 J2 四层闪片匹配：`DRL:403`（3V3）、`:404`（SWDIO）、`:405`（SWCLK）、`:406`（GND） |
+| 末版 F000011 MULTI_PIN_NET_COUNT_MISMATCH | 新增 | 聚合偏差在末版单独成码（旧版并入网络分布/计数提示）；真值 74、重建 76，判定待定 |
+
+> 与任务提示「4 条消失」的口径差异：实测消失 5 条（1 条能力留痕 + 4 条 J2 通孔），
+> 以本次复跑与源码证据为准。
 
 ## 5. 待定项要什么证据才能定
 
@@ -78,22 +112,25 @@
   2. PCB 工程内 padNet 坐标（`.epcb2`，不在生产包内）；
   3. 嘉立创导出 DRC 报告；
   4. 确认短桩端点应落到哪颗盘/孔，或本就是测试桩 / 余量铜。
-- **NET_SIZE / PAD_COUNT（F000016 / 000017）**：
+- **3 条聚合项（F000011 / 000012 / 000013）**：
   1. 完整焊盘级坐标真值（当前 pad-truth.json 仅 8 条样本）；
   2. 逐盘网络归属对账；
   3. 网表 687 与 pnp 719 相差 32 个引脚的清单（无网络 / 机械盘口径）；
-  4. 钻孔匹配缺口修复后重跑聚合项，再判是否存在真实断网 / 缺盘。
+  4. 钻孔与槽孔匹配缺口修复后重跑聚合项，再判是否存在真实断网 / 缺盘 / 拆网。
 
-## 6. 检测器侧待修（记录给 T4，本次未改 kernel/ 与 fixtures/）
+## 6. 检测器侧待修（记录给后续迭代，本次未改 kernel/ 与 fixtures/）
 
-1. **NPTH 排除**：`DRILL_HIT_UNMATCHED` 不应考核非镀机械孔（设计无铜）。
-2. **盘边接触判定**：端点吸附现用中心距 + 光圈外接半径/2；长圆 / 方形盘边缘贴合会漏接，建议改点到光圈轮廓距离。
-3. **槽孔对齐**：直线 G85 已解析为 Slot，但槽位闪片尚未纳入钻孔-闪片对齐，4 条槽位 MISSING_VIA 仍误报。
+1. **槽孔对齐**：`Slot` 对象未纳入 MISSING_VIA 形态二与钻-盘匹配，4 条槽位误报仍在；需把胶囊形槽段纳入闪片对齐判定。
+2. **NPTH 排除**：`DRILL_HIT_UNMATCHED` 不应考核非镀机械孔（设计无铜）。
+3. **盘边接触判定**：端点吸附现用中心距 + 光圈外接半径/2；长圆 / 方形盘边缘贴合会漏接，建议改点到光圈轮廓距离。
 4. **计数口径**：PTH 引脚的多层闪片只计一次；no-net / 机械盘排除口径需与网表、pnp 对账。
-5. **聚合级联**：钻孔匹配率不足时，网络分布 / pad 总数类判定应降级标注，避免直接出 blocker。
-6. **未支持保留项**：弧形槽（G85+G02/G03）、铣槽仍不在 v1 可判定子集，`DRILL_FEATURE_UNSUPPORTED` 保留给这类结构。
+5. **聚合级联**：钻孔匹配率不足时，网络数 / 分布 / pad 总数类判定应降级标注，避免直接出 blocker。
+6. **未支持保留项**：弧形槽（G85+G02/G03）、铣槽/routed slot 仍不在 v1 可判定子集，`DRILL_FEATURE_UNSUPPORTED` 保留给这类结构。
 
-## 7. 与其他文档的关系
+## 7. 结论
 
-- `docs/official-board.md`：W8 取数、导出与解析实测记录；本报告只在其基础上做 findings 真伪标定，不回写该文件。
-- 归档产物 `out/eval/official_rev3/` 为旧内核结果；本次复核产物在 `out/calib-294/`（均 gitignore，不入库）。
+- 末版 precision 0.000：**当前精度不能拿来当卖点，先当回归基线**。precision 低要么修检测器
+  （槽孔对齐、NPTH 排除、盘边接触、分组假象），要么修口径（多层重复计数、no-net 对账）；
+  在补齐焊盘级真值之前，不对外宣称缺陷检出能力，只把本报告的判定结果作为后续改动的回归对照。
+- 与其他文档：`docs/official-board.md` 是 W8 取数/导出实测记录，本报告不回写；归档产物
+  `out/eval/official_rev3/`，末版复核产物 `out/calib-294-final/`（均 gitignore，不入库）。
