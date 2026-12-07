@@ -51,3 +51,20 @@
 | D02测试与跑板 | 四块板冒烟与跑板记录 | running | 并行测试包进行中；产物路径已预留，结果回填并核对后由主控改 done | `runs/2026-12-07/D02-smoke/<name>/review.json`、`docs/research/design-review-runs-2026-12-07.md`（待测试包写入） |
 
 清理口径：本轮未删除任何文件；除标注「工作区待入库」的条目外，以上产物与 commit 均保留在本地仓库（未 push），subagent 终止后可由 commit 复现，不依赖会话存活。
+## Agent 终止（2026-12-07 20:22 暂停）
+
+> 用户 20:22 要求立即暂停本批次，不再等 21:45；以下 subagent 全部终止。产物已入库（未 push），终止后可由 commit 复现。
+
+| agent 名 | 角色 | 终止时状态 | 清理原因 | 保留产物 |
+| --- | --- | --- | --- | --- |
+| KB-A 厂商DFM卡 | 厂商 / DFM / IPC 来源卡 | done → terminated | 已完成入库，暂停时统一清理 | `knowledge/sources/` 11 张（`02f62d5`）+ 补卡 3 张（`7e0fddb`） |
+| KB-B 器件EDA卡 | 器件 / EDA / 工具来源卡 | done → terminated | 同上 | `knowledge/sources/` 17 张（`92d45a3`） |
+| Profiles 板厂能力 | JLC / PCBWay profile | done → terminated | 同上 | `profiles/` 3 文件（`7878ef6`） |
+| Engine 设计审查 | `design_review/` 引擎 | done → terminated | 同上 | `design_review/` 5 个 py（`e59ea2a` + `b561137`） |
+| Docs 范围与验证 | 范围 / 验证文档 | done → terminated | 同上 | `docs/research/design-review-scope.md`、`design-review-validation.md`（`fb6c2a2`） |
+| D02测试与跑板 | 14 条规则单测 + 四块板冒烟 | running → cancelled | 用户要求暂停；文件已落盘并核对（207 tests OK、eval 5/5） | `tests/test_design_review_rules.py`、`runs/2026-12-07/D02-smoke/`、`docs/research/design-review-runs-2026-12-07.md`（`6abccac`） |
+| D02开发日志与registry | devlog 六栏 + 清理记录 | running → cancelled | 提交 `4fd9ee0` 已完成，暂停时终止 | `docs/devlog/2026-12-07-D02.md`、见本文件末尾「Agent 终止」节 |
+
+补充说明：
+- 上表第 6 行在原表中状态为 `running`；实际产物在终止前已全部写入并核对，故以 `6abccac` 入库，状态更新为 `cancelled（产物已入库）`。
+- 本轮共终止 7 个 subagent；未删除任何文件；未 push。
