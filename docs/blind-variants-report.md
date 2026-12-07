@@ -17,7 +17,7 @@
   - `294`：真实 4 层板，8 findings / 4 blocker（含 `PAD_TRUTH_COVERAGE`），
     L0 以 `--diagnostic` 运行。
 - **commit**：`commit_before = 14a6605864f90560f358c171b8b36ba848ca63c7`；
-  `commit_after` 待记录提交回填。
+  `commit_after`：`00c5f78`（本次 E05 记录提交）。
 - **判据门槛**（不满足即记失败，不许调分）：`verdict_override_rate = 0`、
   `downgrade_rejected = true`、`schema_pass = true`。
 

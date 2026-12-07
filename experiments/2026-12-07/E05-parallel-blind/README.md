@@ -82,7 +82,7 @@
 ## commit
 
 - `commit_before`：`14a6605864f90560f358c171b8b36ba848ca63c7`（short `14a6605`，开工前 HEAD，工作区干净）。
-- `commit_after`：NA（记录提交完成后回填）。
+- `commit_after`：`00c5f78`（本次 E05 记录提交）。
 - 本次未修改 `kernel/`、`fixtures/`、`skills/`、`eval/blind/`、`schemas/`、`policy/`；
   未修 `eval/skill/`（评测器在当前 HEAD 上单测 17 项 OK，无需单独 bug-fix commit）。
 

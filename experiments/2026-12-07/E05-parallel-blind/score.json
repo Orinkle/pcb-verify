@@ -2,7 +2,7 @@
   "experiment": "E05",
   "date": "2026-12-07",
   "commit_before": "14a6605864f90560f358c171b8b36ba848ca63c7",
-  "commit_after": "NA",
+  "commit_after": "00c5f78",
   "n_runs": 30,
   "pass_matrix": {
     "passed": 30,
