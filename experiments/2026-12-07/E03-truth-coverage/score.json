@@ -1,5 +1,41 @@
 {
-  "status": "pending",
+  "status": "done",
   "owner": "P3",
-  "updated_at": null
+  "updated_at": "2026-12-07T18:20:00+08:00",
+  "coverage": {
+    "294": {
+      "declared": 719,
+      "actual": 8,
+      "ratio": 0.011127,
+      "check": "fail",
+      "finding": "PAD_TRUTH_COVERAGE"
+    },
+    "blink": {
+      "declared": 6,
+      "actual": 6,
+      "ratio": 1.0,
+      "check": "pass",
+      "finding": null
+    }
+  },
+  "mode_b_no_truth": {
+    "ucamco": {
+      "count_checks_unverified": [
+        "pad_count",
+        "multi_pin_net_count",
+        "net_size_distribution"
+      ],
+      "count_mismatch_findings": 0,
+      "missing_via": 3
+    }
+  },
+  "regression": {
+    "unittest": "192 OK",
+    "eval": "5/5"
+  },
+  "commits": {
+    "kernel_coverage": "f474a53",
+    "contract": "624b170",
+    "kernel_mode_b": "86b198a"
+  }
 }

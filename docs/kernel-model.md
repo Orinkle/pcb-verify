@@ -362,3 +362,43 @@ W1 不做布尔几何运算。
 - Gerber 钻孔图里的长圆孔以 ``D01`` 描边表示时，v1 不把描边转成孔；对应多层
   闪片仍可能报 ``MISSING_VIA``，留待槽孔几何展开（同 §5.3 槽胶囊口径）。
 - 弧形槽 / 铣槽口径同 §5.4；增量坐标、未知参数块显式失败，不降级。
+
+## 12. 2026-12-07 变更：pad-truth 覆盖率留痕 + Mode B 无真值计数降级（P3）
+
+### 12.1 pad-truth 覆盖率记录
+
+- 真值模型 :class:`Truth` 新增 ``pad_truth_declared``（pad-truth 文件
+  ``padCount`` 声明总数；文件未声明时为 None）与 ``pad_truth_source``
+  （来源文件名）。:class:`EquivalenceResult` 记 ``pad_truth_coverage``
+  快照：``declared`` / ``actual``（``len(pad_truth)``）/ ``ratio``
+  （actual/declared，declared>0 时；否则 None）/ ``source``。
+- ``verdict.checks`` 新增 ``pad_truth_coverage`` 一项：
+  - 无 pad-truth：``unverified``（``no pad-truth to compare``）；
+  - ``ratio >= 0.99``：``pass``；``ratio < 0.99``：``fail``；
+  - 文件未声明 ``padCount`` 时 ``declared`` 兜底为 ``actual``，ratio 记 1.0。
+- 覆盖率不足（``ratio < 0.99`` 且带 pad-truth）产出
+  ``PAD_TRUTH_COVERAGE`` finding：``evidence.counts`` 记
+  declared / actual / ratio，``source_files`` 记 pad-truth 来源文件；
+  severity 由 policy 映射为 blocker。理由：名义全板、实际样本覆盖率
+  极低时，Mode A 逐盘归属结论不可当全板结论。
+- ``run-manifest.notes`` 留痕 ``pad_truth_coverage=<actual>/<declared>``。
+- 既有五项 checks 语义不变；``pad_net_assignment`` 不因覆盖率不足改判
+  fail——覆盖不足是独立事实，不并入归属判定。
+
+### 12.2 Mode B 无真值时计数检查降级
+
+- 当 ``truth.nets`` 与 ``truth.pad_truth`` 皆空（无网表且无 pad-truth）时，
+  ``pad_count`` / ``multi_pin_net_count`` / ``net_size_distribution`` 三项
+  一律 ``unverified``（detail ``no truth to compare``），且不产出对应的
+  ``PAD_COUNT_MISMATCH`` / ``MULTI_PIN_NET_COUNT_MISMATCH`` /
+  ``NET_SIZE_DISTRIBUTION_MISMATCH`` finding。
+- 口径：没有真值可比 ≠ 板子错；此前按 ``expected 0 / rebuilt N`` 判 fail
+  并出 blocker 属误报。有网表（或 pad-truth）时行为不变，能比对就比对。
+- 本条目细化 §7.2 第二句：两者皆缺时计数类检查不再「照实跑 fail」，
+  降级 unverified；verdict 仍按既有口径 ``blocked`` / exit 3。
+
+### 12.3 契约兼容
+
+- 新增 finding code ``PAD_TRUTH_COVERAGE`` 与 check id
+  ``pad_truth_coverage`` 属契约变更，单独成 commit；枚举为追加式，
+  旧产物（不含新 code / 新 check id）仍可被旧版读取，既有 code 语义不变。
