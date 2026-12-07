@@ -56,6 +56,9 @@ def _build_finding(
     subject.setdefault("refdes", refdes)
     subject.setdefault("net", net)
     subject.setdefault("layer", layer)
+    coords = evidence.get("coordinates_mm") if evidence else None
+    if coords and isinstance(coords[0], list):
+        subject.setdefault("xy_mm", coords[0])
     return {
         "rule_id": rule["id"],
         "category": rule["category"],
