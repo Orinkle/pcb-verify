@@ -1,0 +1,43 @@
+{
+  "export_success_rate": {
+    "mock_happy": "1/1",
+    "real": "blocked"
+  },
+  "mock_tests": {
+    "total": 12,
+    "failed": 0,
+    "errors": 0,
+    "passed": 12
+  },
+  "mock_branches_covered": [
+    "probe ok",
+    "probe cli-not-found",
+    "probe doctor-ok-false",
+    "open missing-session-id",
+    "invoke ok:true 但磁盘缺件",
+    "invoke 顶层 ok=false",
+    "invoke 超时 kill 并关闭会话",
+    "异常路径 session 关闭",
+    "close 幂等",
+    "coverage declared/actual/ratio",
+    "inspect-eprj3 目录树",
+    "inspect-eprj3 索引文件入口"
+  ],
+  "real_cli": {
+    "status": "blocked",
+    "wsl": "cli-not-found",
+    "windows": "exe-not-found",
+    "reason": "WSL 与 Windows 侧均未探测到 lceda-pro 可执行文件；未伪造真实导出成功"
+  },
+  "coverage": {
+    "declared": 719,
+    "actual": 8,
+    "ratio": 0.011127
+  },
+  "inspect_fixture": {
+    "schematics": 1,
+    "sheets": 1,
+    "pcbs": 1,
+    "panels": 0
+  }
+}
