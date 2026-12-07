@@ -1,0 +1,117 @@
+{
+  "vendor": "JLC",
+  "version": "2026-11",
+  "retrieved_at": "2026-12-07",
+  "source": {
+    "log": "JLC-WORKLOG-2026-12-07-DESIGN-REVIEW §4.1、§12",
+    "official_urls": [
+      "https://jlcpcb.com/capabilities/Capabilities_Blank",
+      "https://www.jlc.com/portal/server_guide_4110.html",
+      "https://www.jlc.com/portal/q6i48279.html"
+    ]
+  },
+  "capabilities": {
+    "layers": {"min": 1, "max": 32},
+    "min_trace_mm": 0.09,
+    "min_space_mm": 0.09,
+    "min_annular_ring_mm": 0.18,
+    "recommended_annular_ring_mm": 0.25,
+    "min_npth_ring_mm": 0.45,
+    "min_drill_mm": null,
+    "max_drill_mm": null,
+    "min_slot_plated_mm": 0.5,
+    "min_slot_npth_mm": 1.0,
+    "min_copper_to_edge_routed_mm": 0.2,
+    "min_copper_to_edge_vcut_mm": 0.4,
+    "min_silk_to_pad_mm": 0.15,
+    "min_solder_mask_bridge_mm": null,
+    "impedance_control": null,
+    "via_in_pad_supported": null,
+    "castellated_holes": null
+  },
+  "field_sources": {
+    "layers": {
+      "value": {"min": 1, "max": 32},
+      "url": "https://jlcpcb.com/capabilities/Capabilities_Blank",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "嘉立创可做 1–32 层板。"
+    },
+    "min_trace_mm": {
+      "value": 0.09,
+      "url": "https://jlcpcb.com/capabilities/Capabilities_Blank",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "多层板最小线宽 0.09 mm；1–2 层 1oz 板最小线宽 0.10 mm。"
+    },
+    "min_space_mm": {
+      "value": 0.09,
+      "url": "https://jlcpcb.com/capabilities/Capabilities_Blank",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "多层板最小线距 0.09 mm；1–2 层 1oz 板最小线距 0.10 mm。"
+    },
+    "min_annular_ring_mm": {
+      "value": 0.18,
+      "url": "https://www.jlc.com/portal/q6i48279.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "PTH 孔环绝对最小 0.18 mm。"
+    },
+    "recommended_annular_ring_mm": {
+      "value": 0.25,
+      "url": "https://www.jlc.com/portal/server_guide_4110.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "2 层 1oz 板 PTH 孔环推荐 ≥0.25 mm。"
+    },
+    "min_npth_ring_mm": {
+      "value": 0.45,
+      "url": "https://www.jlc.com/portal/server_guide_4110.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "NPTH 焊盘环 ≥0.45 mm。"
+    },
+    "min_slot_plated_mm": {
+      "value": 0.5,
+      "url": "https://www.jlc.com/portal/q6i48279.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "金属化槽最小槽宽 0.5 mm。"
+    },
+    "min_slot_npth_mm": {
+      "value": 1.0,
+      "url": "https://www.jlc.com/portal/q6i48279.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "非金属化槽最小槽宽 1.0 mm。"
+    },
+    "min_copper_to_edge_routed_mm": {
+      "value": 0.2,
+      "url": "https://www.jlc.com/portal/server_guide_4110.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "铣边（routed）板边铜距 ≥0.2 mm。"
+    },
+    "min_copper_to_edge_vcut_mm": {
+      "value": 0.4,
+      "url": "https://www.jlc.com/portal/server_guide_4110.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "V-cut 板边铜距 ≥0.4 mm。"
+    },
+    "min_silk_to_pad_mm": {
+      "value": 0.15,
+      "url": "https://www.jlc.com/portal/server_guide_4110.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "字符到焊盘 ≥0.15 mm。"
+    }
+  },
+  "notes": [
+    "min_trace_mm / min_space_mm 的 0.09 mm 为多层板值；1–2 层 1oz 板线宽/线距为 0.10 mm（日志 §4.1）。",
+    "min_annular_ring_mm 0.18 mm 为绝对最小；recommended_annular_ring_mm 0.25 mm 为 2 层 1oz 板推荐值，二者不是同一口径。",
+    "null 表示本次调研未从官方渠道核实到该数值：它既不是 0，也不等于板厂不支持；补值前必须回官方页面复核并在 field_sources 留痕。",
+    "本 profile 只描述板厂能力，不描述设计规则；设计侧阈值见 design_review/rules.json。"
+  ]
+}

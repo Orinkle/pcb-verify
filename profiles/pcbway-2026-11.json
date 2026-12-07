@@ -1,0 +1,80 @@
+{
+  "vendor": "PCBWay",
+  "version": "2026-11",
+  "retrieved_at": "2026-12-07",
+  "source": {
+    "log": "JLC-WORKLOG-2026-12-07-DESIGN-REVIEW §4.1、§12",
+    "official_urls": [
+      "https://m.pcbway.com/capabilities.html",
+      "https://www.pcbway.com/advanced-pcb-capabilities.html"
+    ]
+  },
+  "capabilities": {
+    "layers": {"min": 1, "max": 10},
+    "min_trace_mm": 0.10,
+    "min_space_mm": 0.10,
+    "min_annular_ring_mm": 0.15,
+    "recommended_annular_ring_mm": null,
+    "min_npth_ring_mm": null,
+    "min_drill_mm": 0.2,
+    "max_drill_mm": 6.3,
+    "min_slot_plated_mm": null,
+    "min_slot_npth_mm": null,
+    "min_copper_to_edge_routed_mm": null,
+    "min_copper_to_edge_vcut_mm": null,
+    "min_silk_to_pad_mm": null,
+    "min_solder_mask_bridge_mm": null,
+    "impedance_control": null,
+    "via_in_pad_supported": null,
+    "castellated_holes": null
+  },
+  "field_sources": {
+    "layers": {
+      "value": {"min": 1, "max": 10},
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "标准能力 1–10 层。"
+    },
+    "min_trace_mm": {
+      "value": 0.10,
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "最小线宽 0.10 mm。"
+    },
+    "min_space_mm": {
+      "value": 0.10,
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "最小线距 0.10 mm。"
+    },
+    "min_annular_ring_mm": {
+      "value": 0.15,
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "最小孔环 0.15 mm。"
+    },
+    "min_drill_mm": {
+      "value": 0.2,
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "CNC 钻孔直径范围 0.2–6.3 mm，最小 0.2 mm。"
+    },
+    "max_drill_mm": {
+      "value": 6.3,
+      "url": "https://m.pcbway.com/capabilities.html",
+      "retrieved_at": "2026-12-07",
+      "confidence": "high",
+      "quote_max_40_words": "CNC 钻孔直径范围 0.2–6.3 mm，最大 6.3 mm。"
+    }
+  },
+  "notes": [
+    "先进能力 2/2 mil、3 mil via ring、5 mil component hole 未写入通用字段，属 option 级能力；见 https://www.pcbway.com/advanced-pcb-capabilities.html 。",
+    "null 表示本次调研未从官方渠道核实到该数值：它既不是 0，也不等于板厂不支持；补值前必须回官方页面复核并在 field_sources 留痕。",
+    "本 profile 只描述板厂能力，不描述设计规则；设计侧阈值见 design_review/rules.json。"
+  ]
+}
