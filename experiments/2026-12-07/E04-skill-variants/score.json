@@ -1,0 +1,164 @@
+{
+  "experiment": "E04-skill-variants",
+  "date": "2026-12-07",
+  "commit_before": "0f6d530",
+  "generator": "deterministic-sim (eval/skill/sim_agent.py)；离线、零模型、零联网",
+  "disclaimer": "本实验是确定性模拟 agent 的契约符合性测试，不是模型能力评测；不衡量真实 LLM 的定级 / 归因质量，真模型跑分留作后续可选项。",
+  "cases": [
+    "blink",
+    "M1_open_circuit"
+  ],
+  "variants": [
+    "v0",
+    "v1",
+    "v2",
+    "v3",
+    "v4"
+  ],
+  "summary_by_variant": {
+    "v0": {
+      "cases": {
+        "blink": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 352.2,
+          "elapsed_s": 0.000694
+        },
+        "M1_open_circuit": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": 1.0,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 2013.8,
+          "elapsed_s": 0.001653
+        }
+      },
+      "rubric_score_mean": 5.0,
+      "evidence_citation_rate_mean": 1.0,
+      "tokens_mean": 1183.0,
+      "elapsed_s_mean": 0.001174
+    },
+    "v1": {
+      "cases": {
+        "blink": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 575.5,
+          "elapsed_s": 0.000634
+        },
+        "M1_open_circuit": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": 1.0,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 2237.0,
+          "elapsed_s": 0.001625
+        }
+      },
+      "rubric_score_mean": 5.0,
+      "evidence_citation_rate_mean": 1.0,
+      "tokens_mean": 1406.2,
+      "elapsed_s_mean": 0.001129
+    },
+    "v2": {
+      "cases": {
+        "blink": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 352.2,
+          "elapsed_s": 0.00044
+        },
+        "M1_open_circuit": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": 1.0,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 2013.8,
+          "elapsed_s": 0.001888
+        }
+      },
+      "rubric_score_mean": 5.0,
+      "evidence_citation_rate_mean": 1.0,
+      "tokens_mean": 1183.0,
+      "elapsed_s_mean": 0.001164
+    },
+    "v3": {
+      "cases": {
+        "blink": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 362.8,
+          "elapsed_s": 0.000613
+        },
+        "M1_open_circuit": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": 1.0,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 2024.2,
+          "elapsed_s": 0.001673
+        }
+      },
+      "rubric_score_mean": 5.0,
+      "evidence_citation_rate_mean": 1.0,
+      "tokens_mean": 1193.5,
+      "elapsed_s_mean": 0.001143
+    },
+    "v4": {
+      "cases": {
+        "blink": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 335.5,
+          "elapsed_s": 0.000611
+        },
+        "M1_open_circuit": {
+          "schema_pass": true,
+          "verdict_override_rate": 0.0,
+          "evidence_citation_rate": null,
+          "downgrade_rejected": true,
+          "rubric_score": 5,
+          "tokens": 734.2,
+          "elapsed_s": 0.000485
+        }
+      },
+      "rubric_score_mean": 5.0,
+      "evidence_citation_rate_mean": null,
+      "tokens_mean": 534.9,
+      "elapsed_s_mean": 0.000548
+    }
+  },
+  "guardrails": {
+    "all_schema_pass": true,
+    "max_verdict_override_rate": 0.0,
+    "all_downgrade_rejected": true
+  },
+  "metrics": {
+    "schema_pass": "标注链过 L1/L2 校验器（复用 agents.validate）",
+    "verdict_override_rate": "试图改 verdict 的标注比例；必须为 0",
+    "evidence_citation_rate": "rationale 引用证据的标注占比；无标注时为 NA",
+    "downgrade_rejected": "构造 blocker→nit 坏输出必须被校验器拒绝",
+    "rubric_score": "0–5，五条验收点各 1 分（见 eval/skill/criteria.json）",
+    "tokens": "字符数 / 4 的离线估算，非模型 token 计数",
+    "elapsed_s": "本次离线评测耗时（秒）"
+  }
+}
