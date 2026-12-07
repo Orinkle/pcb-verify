@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Tuple
 
 from kernel import drill as drill_mod
 from kernel import gerber as gerber_mod
+from kernel import gerber_drill as gerber_drill_mod
 from kernel.model import (
     KernelError,
     Package,
@@ -202,6 +203,10 @@ def _load_manifest(package_dir: str
         group = (_ROLE_TO_GROUP.get(role) or _KIND_TO_GROUP.get(kind)
                  or ("gerber" if Path(disk_name).suffix.lower()
                      in _GERBER_SUFFIXES else None))
+        # Gerber 形式钻孔（FileFunction Plated/NonPlated）进 drill 组，
+        # 不进铜层组。
+        if group == "gerber" and gerber_drill_mod.is_gerber_drill_file(full):
+            group = "drill"
         if group is None:
             skipped.append({"file": name,
                             "reason": f"unknown manifest role: {role}"})
@@ -240,6 +245,12 @@ def discover(package_dir: str) -> Dict[str, List[str]]:
             groups["netlist"].append(full)
         elif name == "pad-truth.json":
             groups["pad_truth"].append(full)
+        elif Path(name).suffix.lower() in _GERBER_SUFFIXES:
+            # 头属性路由：Gerber 形式钻孔进 drill 组，其余进 gerber 组。
+            if gerber_drill_mod.is_gerber_drill_file(full):
+                groups["drill"].append(full)
+            else:
+                groups["gerber"].append(full)
         else:
             groups["other"].append(full)
     return groups
@@ -287,10 +298,15 @@ def load_package(package_dir: str) -> Package:
         warnings.extend(layer.warnings)
         source_files.append(name)
 
+    gerber_drill_files: List[str] = []
     for path in groups["drill"]:
         name = os.path.basename(path)
         try:
-            result = drill_mod.parse_drill_file(path)
+            if gerber_drill_mod.is_gerber_drill_file(path):
+                result = gerber_drill_mod.parse_gerber_drill_file(path)
+                gerber_drill_files.append(name)
+            else:
+                result = drill_mod.parse_drill_file(path)
         except UnsupportedFeature as exc:
             parse_unsupported.append(_unsupported_marker(exc, "drill", name))
             continue
@@ -303,7 +319,7 @@ def load_package(package_dir: str) -> Package:
         drills.extend(result.hits)
         slots.extend(result.slots)
         source_files.append(name)
-        if result.unit == "IN":
+        if getattr(result, "unit", "MM") == "IN":
             unit = "IN"
 
     package = Package(
@@ -320,6 +336,14 @@ def load_package(package_dir: str) -> Package:
         package.metadata["npth_drills"] = str(len(npth))
         package.metadata["npth_files"] = ", ".join(
             sorted({str(d.source_file) for d in npth if d.source_file}))
+    # Gerber 形式钻孔留痕：命中数与来源文件写入 metadata，不静默丢。
+    if gerber_drill_files:
+        gerber_drill_set = set(gerber_drill_files)
+        gerber_drill_hits = [d for d in drills
+                             if d.source_file in gerber_drill_set]
+        package.metadata["gerber_drills"] = str(len(gerber_drill_hits))
+        package.metadata["gerber_drill_files"] = ", ".join(
+            sorted(gerber_drill_set))
     # 附加留痕字段（model.py 冻结不改，以实例属性绕过，见 connectivity docstring）。
     package.skipped_files = skipped  # type: ignore[attr-defined]
     package.parse_unsupported = parse_unsupported  # type: ignore[attr-defined]

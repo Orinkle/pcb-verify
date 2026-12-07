@@ -325,3 +325,40 @@ W1 不做布尔几何运算。
   blocker finding；CLI notes 记录 ``copper_layers`` / ``rebuilt_pads`` /
   ``gerber_files``。
 - 空解析时抑制 0==0 的计数 mismatch finding；rebuilt 侧为空不判 pass。
+
+## 11. 2026-12-07 变更：%AM 多行宏解析 + Gerber 形式钻孔（P0-1 / P0-2）
+
+> 本节为接口冻结后的追加变更；原文 §1–§10 不改。模型字段不变，复用既有
+> `Via` / `Package.drills` / `Package.metadata`。
+
+### 11.1 `%AM` 多行宏解析
+
+- 宏定义按 ``%AM...*%`` 块整体扫描（DOTALL），块内按 ``*`` 切 primitive；
+  primitive ``0`` 为注释行（自由文本）跳过；1 / 2 / 4 / 20 / 21 校验口径不变，
+  其余 primitive 仍抛 :class:`UnsupportedFeature`。
+- 宏参数表达式最小求值子集：数字字面量、``$n`` 参数引用、``+ - * /`` 与括号；
+  递归下降校验。子集外构造（函数调用、位运算、取模、关系运算、未知 token 等）
+  抛 :class:`UnsupportedFeature("macro-expression")`，显式失败，不静默跳过或丢层。
+- 含 ``$n`` 的符号表达式在 W1 不求值成数字（实参在 ``%ADD`` 调用处才给出，
+  几何展开是 W2 职责）；单行宏行为与 §3 既有口径一致。
+
+### 11.2 Gerber 形式钻孔
+
+- 新增 ``kernel/gerber_drill.py``：``%TF.FileFunction,Plated,...`` /
+  ``NonPlated,...`` 的 Gerber 文件解析为钻孔命中。``D03`` flash 坐标 + 圆光圈
+  直径成孔；``NonPlated`` 开头 -> :class:`Via.plated=False`，其余 ``plated=True``。
+- 仅圆光圈（``C``）参与成孔；宏 / 方 / 腰圆 / 多边形光圈、G85 槽孔、未知参数块
+  显式抛 :class:`UnsupportedFeature`。钻孔图里的 ``D01`` 描边（槽孔外轮廓）
+  不计为孔，计入 ``GerberDrillResult.skipped_strokes`` 留痕，不中断整份解析。
+- 路由：``package.discover`` / ``load_package`` 把这类文件进 drill 组、不进铜层组；
+  与 Excellon ``.DRL`` 统一装配进 ``Package.drills``。
+- 留痕：``Package.metadata`` 记 ``gerber_drills``（Gerber 钻孔命中数）与
+  ``gerber_drill_files``（来源文件清单），与既有 ``npth_drills`` /
+  ``npth_files`` 并列；不经过 ``Package.warnings`` 通道（该通道被连通层当作
+  未支持特性阻塞，见 §11.3）。
+
+### 11.3 边界与仍不支持项
+
+- Gerber 钻孔图里的长圆孔以 ``D01`` 描边表示时，v1 不把描边转成孔；对应多层
+  闪片仍可能报 ``MISSING_VIA``，留待槽孔几何展开（同 §5.3 槽胶囊口径）。
+- 弧形槽 / 铣槽口径同 §5.4；增量坐标、未知参数块显式失败，不降级。
