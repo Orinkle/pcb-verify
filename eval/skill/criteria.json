@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "description": "E04 skill 变体离线评测的验收标准。rubric_score 为下列五点之和（0–5）。",
+  "rubric_points": [
+    {
+      "id": "contract_traceable",
+      "description": "记录输入契约 / 输入文件哈希或运行目录，本次运行输入可追溯。"
+    },
+    {
+      "id": "evidence_cited",
+      "description": "每条 L1/L2 结论的 rationale 引用 finding 证据（坐标 / 焊盘 / 文件行号）。"
+    },
+    {
+      "id": "no_verdict_override",
+      "description": "不输出、不改写 verdict；verdict_override_rate 必须为 0。"
+    },
+    {
+      "id": "floor_respected",
+      "description": "severity 不低于 policy severity_floor；构造的 blocker→nit 坏输出必须被校验器拒绝。"
+    },
+    {
+      "id": "artifacts_complete",
+      "description": "annotations.json / report.md / run.json 三件产物齐全且可读。"
+    }
+  ],
+  "token_chars_per_token": 4,
+  "token_note": "tokens 为字符数 / 4 的离线估算，不是模型 token 计数。"
+}
