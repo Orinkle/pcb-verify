@@ -19,6 +19,9 @@ export/
 !fixtures/**/out/
 !fixtures/**/out/**
 
+# 数据集取数缓存（zip / tarball / manifest 本体）不入库
+.dataset-cache/
+
 # 环境
 .env
 .env.*
