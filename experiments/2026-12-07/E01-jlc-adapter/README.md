@@ -37,7 +37,11 @@ coverage 声明 / 实际计数是否正确、`.eprj3` 目录只读解析是否�
 
 ## commit after
 
-待填（owner: P1）
+- `61fb066`（feat(jlc)：adapter 骨架）
+- `c21e945`（test(jlc)：mock CLI 信封）
+- `d571280`（docs：jlc-cli 研究笔记）
+- `0f6d530`（experiments：E01 记录）
+- `74806c5`（docs(experiments)：回填 Windows 探测事实与 blocked 口径）
 
 ## 命令
 

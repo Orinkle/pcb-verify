@@ -113,6 +113,23 @@ python3 eval/blind/sanitize.py --source <包> --out <目录> --clean
 python3 -m eval.blind.score --findings <run> --key <key.json>
 ```
 
+## 取数与适配
+
+JLCEDA 客户端 CLI 的适配层骨架在 [`tools/jlc/`](tools/jlc/)；命令族、JSON 信封契约、
+`.eprj3` 目录结构与 Windows 侧调用写法见
+[`docs/research/jlc-cli.md`](docs/research/jlc-cli.md)。真实 `lceda-pro` 需在
+Windows 侧安装桌面客户端 v4.1.70+ 并暴露 CLI；本轮 WSL / Windows 两侧探测均
+`blocked`，只交付 mock 契约，未从 `.eprj3` 真实导出过。本轮适配与实验结论见
+[`docs/2026-12-07-optimization-dod.md`](docs/2026-12-07-optimization-dod.md)。
+
+## 命中编排变体
+
+L1/L2 编排层提供 v0–v4 五个变体与确定性路由：[`skills/`](skills/)（router 见
+`skills/router.py`）；离线契约评测器在 `eval/skill/`。变体隔离盲测对比报告见
+[`docs/blind-variants-report.md`](docs/blind-variants-report.md)。注意：E04 / E05
+为确定性模拟 agent 的契约符合性测试，不是模型评测；结论与口径声明见
+[`docs/2026-12-07-optimization-dod.md`](docs/2026-12-07-optimization-dod.md) §5。
+
 ## v1 验收表（DoD）
 
 | # | 验收条目 | 对应命令 / 文件 |

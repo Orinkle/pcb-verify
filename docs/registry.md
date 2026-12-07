@@ -15,8 +15,23 @@
 
 | 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
 | --- | --- | --- | --- | --- | --- | --- |
-| E01 | P1 | pending | `ba2657a` | 待填 | `experiments/2026-12-07/E01-jlc-adapter/` | 初始骨架；结果待填，不得编造 |
-| E02 | P2 | blocked | `ba2657a` | 待填 | `experiments/2026-12-07/E02-kernel-p0/` | 主树 unittest 2 ERROR（并行在途 `kernel/gerber.py` 改动）；干净 HEAD 复核 180 tests OK；待 P2 收口后复跑 |
-| E03 | P3 | pending | `ba2657a` | 待填 | `experiments/2026-12-07/E03-truth-coverage/` | 初始骨架；结果待填，不得编造 |
-| E04 | P4 | pending | `ba2657a` | 待填 | `experiments/2026-12-07/E04-skill-variants/` | 初始骨架；结果待填，不得编造 |
-| E05 | P5 | pending | `ba2657a` | 待填 | `experiments/2026-12-07/E05-parallel-blind/` | 初始骨架；结果待填，不得编造 |
+| E01 | P1 | done（mock 闭环；真实 CLI `blocked`） | `ba2657a` | `61fb066`、`c21e945`、`d571280`、`0f6d530`、`74806c5` | `experiments/2026-12-07/E01-jlc-adapter/` | 适配层契约在 mock 信封下闭环：12/12 单测通过，缺件 / invoke 失败 / 超时三类分支非 0 退出，会话在 finally 关闭；真实 `lceda-pro` 未安装 / 不在 PATH，**未从 `.eprj3` 真实导出过**。 |
+| E02 | P2 | done | `ba2657a` | `106299f`、`e5e663b`、`5d440fe` | `experiments/2026-12-07/E02-kernel-p0/` | 修复 `%AM` 多行宏与 Gerber 形式钻孔后：Ucamco 4 铜层 / 2656 pads / 523 drills，`MISSING_VIA` 526→3；294 仍 7 条不回退；当时单测 188 OK。 |
+| E03 | P3 | done | `ba2657a` | `f474a53`、`624b170`、`86b198a`、`14a6605` | `experiments/2026-12-07/E03-truth-coverage/` | 覆盖率不足独立产出 `PAD_TRUTH_COVERAGE` blocker（declared 719 / actual 8 / ratio 0.011127）；无真值场景三项计数降级 `unverified`，消除 0 vs N 误报。 |
+| E04 | P4 | done | `0f6d530` | `0bd94b4`、`0ef572e`、`36e0a96`、`d684348` | `experiments/2026-12-07/E04-skill-variants/` | 2 case × 5 变体离线契约符合性全过（schema 过 / 越权率 0 / 降级拒绝 / rubric 5）；属模拟 agent 契约测试，不是模型评测。 |
+| E05 | P5 | done | `14a6605` | `00c5f78`、`ee901d1` | `experiments/2026-12-07/E05-parallel-blind/` | 3 case × 5 变体 × 2 轮 30/30 通过；v4 最省（tokens 948.50）、v1 最贵（2902.43）、v0=v2（2679.17）、v3 略高（2689.67）；两轮确定性产物字节一致。 |
+
+## Agent 清理
+
+> 本轮 6 个执行 subagent 任务均已完成，产物已入库（本地 commit，未 push）；终止会话不影响已落盘文件。
+
+| 包 / 角色 | 职责 | 保留产物 |
+| --- | --- | --- |
+| P0 数据 / 骨架 | 只读快照、E01–E05 骨架、registry 初始化、294 基线复跑 | `data/snapshots/2026-12-07/`、`experiments/2026-12-07/` 骨架、`runs/2026-12-07/P0/baseline-294/`、`docs/registry.md` |
+| P1 adapter | `tools/jlc/` 适配层骨架、mock 信封测试、jlc-cli 研究笔记 | `tools/jlc/`、`docs/research/jlc-cli.md`、E01 实验记录 |
+| P2 kernel P0 | `%AM` 多行宏解析、Gerber 形式钻孔消费 | `kernel/gerber.py`、`kernel/gerber_drill.py`、`kernel/package.py`、相关 `tests/test_gerber*.py`；E02 实验记录 |
+| P3 真值 / 语义 | pad-truth 覆盖率留痕与 coverage finding、Mode B 无真值计数降级 | `kernel/equivalence.py`、`kernel/model.py`、`tests/test_coverage.py`；E03 实验记录 |
+| P4 skill 变体 | v0–v4 变体与 router、`eval/skill/` 评测器、研究笔记 | `skills/pcb-verify-v0..v4/`、`skills/router.py`、`eval/skill/`、E04 实验记录 |
+| P5 并行盲测 | case × 变体 × 2 轮隔离盲测、长表指标与对比报告 | `runs/2026-12-07/E05/`、`experiments/2026-12-07/E05-parallel-blind/`、`docs/blind-variants-report.md` |
+
+清理口径：本轮未删除任何文件；各 subagent 会话结束后，以上产物与 commit 仍保留在本地仓库，后续收口由主线程统一核对，不依赖会话存活。
