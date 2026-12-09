@@ -1,92 +1,78 @@
 # JLCEDA 专业版 CLI 可用性侦察（2026-12-09）
 
-> 只读：未安装/更新软件、未改 PATH/注册表/仓库代码、未 push。未跑通的分支标 `blocked_pending_update`；
-> 不把「升级后可能可用」写成 verified；结论只表述当前包未观察到桥接证据，不作绝对可用性断言。
+> 只读侦察：未改 PATH/注册表/仓库代码、未 push。报告分「升级后实测」与「升级前历史证据」两段；
+> 真实导出链路尚未验证，不把导出结果记为 verified。
 
 ## 1. 环境
 
 - Windows 10.0.26300.0，PowerShell 5.1；CLI 成败以 **Windows native** 实测为准。
-- WSL2 Ubuntu 26.04（内核 6.18.58.1-microsoft-standard-WSL2，用户 `zjk`，发行版 `Ubuntu`）；WSL 侧结果仅作记录，不作为最终结论。
+- WSL2 Ubuntu 26.04（内核 6.18.58.1-microsoft-standard-WSL2，用户 `zjk`，发行版 `Ubuntu`）；WSL 侧结果仅作环境记录，不作为最终结论。
 - 仓库：`/home/user/WorkBuddy/JLC/pcb-verify`（UNC `\\wsl.localhost\Ubuntu\home\zjk\WorkBuddy\JLC\pcb-verify`）。
 - 两侧均无 `ELECTRON_RUN_AS_NODE` / `LCEDA_RUN_AS_NODE` / `LCEDA_CLI_CTX` / `NODE_OPTIONS` / `LCEDA_PRO_HOME`。
 
 ## 2. 结论（双栏，最终判定以 Windows native 为准）
 
-**最终判定：`blocked_pending_update`（Windows native）。** 当前安装的产品版本低于官方 CLI 门槛，现有包内未观察到命令桥接证据；待更新到达标版本后按第 5 节判据复测。
-
-| 侧 | 判定 | 说明 |
-|---|---|---|
-| WSL | `no-cli（仅记录）` | `which lceda-pro` / `which lceda` / `which easyeda-pro` 无结果，`command -v` 同名四个均 rc=1；WSL 侧不作为最终结论，也不用 WSL interop 跑 Electron GUI 当判定依据。 |
-| Windows native | `blocked_pending_update` | 完整路径 `D:\EDA\JLC-EDA\lceda-pro.exe` 实测 `--help` / `doctor` / `open --headless true` 均按 GUI 启动，超时 kill；未出现六命令帮助、JSON 信封或 `sessionId`。倾向根因：产品版本 `3.2.186` < 门槛 `4.1.70`。 |
-
-## 3. 分侧实测记录
-
-### 3.1 WSL（仅记录，非最终结论）
-
-- `which lceda-pro` / `which lceda` / `which easyeda-pro`：均无输出（not found）。
-- `command -v lceda-pro` / `lceda` / `easyeda-pro` / `easyeda`：退出码 1。
-- 已查目录：`/opt`（仅 WorkBuddy）、`~/.local/bin`、`/usr/local/bin`、`~/bin`；`find -maxdepth 5` 名称含 `lceda`/`easyeda`/`lcpro`：0 命中。
-
-### 3.2 Windows native（最终结论依据）
-
-- 实际安装路径：`D:\EDA\JLC-EDA\lceda-pro.exe`（223,314,544B）；注册表 `InstallLocation=D:\JLC_EDA\` 为陈旧路径（探测前不存在）。开始菜单快捷方式裸启该 exe，无参数。
-- 已查无 CLI 命令/目录：`C:\Program Files`、`C:\Program Files (x86)`、`%LOCALAPPDATA%\Programs`、`%LOCALAPPDATA%\Microsoft\WindowsApps`、`D:\toolbox`、`D:\Program Files`、`D:\Applications`、`D:\Program Files (x86)`；`%LOCALAPPDATA%\LCEDA-Pro` 仅 Electron 缓存。
-
-完整路径限时探测（超时 kill 进程树）。三次启动横幅一致（乱码边框不影响字段）：`app 3.2.186.b52e3e87`、`electron 41.2.1-jlc-sa-win-x64.2`、`node 24.14.1`、`chrome 146.0.7680.188`、`win32/x64`、`libDirs=[D:\JLC_EDA\LCEDA-Pro\libraries]`（陈旧）。
-
-| 调用（`& "D:\EDA\JLC-EDA\lceda-pro.exe" <args>`） | 时限 | 结果 | stdout | stderr | 六命令 | JSON | sessionId |
-|---|---|---|---|---|---|---|---|
-| `--help` | 30s | TIMEOUT-KILLED pid 12556 | 仅启动横幅；无 help 文本 | 空 | none | no | no |
-| `doctor` | 30s | TIMEOUT-KILLED pid 19132 | 仅启动横幅；无 connected/bridgeVersion | 空 | none | no | no |
-| `open --headless true --path \\wsl.localhost\Ubuntu\...\fixtures\blink` | 60s | TIMEOUT-KILLED pid 7404 | 仅启动横幅；headless 被忽略 | 空 | none | no | no |
-
-- 三次均未输出 `{"ok":...}` 信封，未出现 `sessionId`，进程均未自行退出；三项均由 `taskkill /PID <pid> /T /F` 结束，无自行退出码（被 kill 前未回传 exit code）。
-- 副作用：首次启动在陈旧路径 `D:\JLC_EDA\LCEDA-Pro\` 重建 5 个空骨架子目录；fixture md5 复核未变（`9e92967f…`），未修改任何工程文件；探测后无残留进程。
-
-### 3.3 产品版本与版本类型实测（产品版本 ≠ Electron 版本）
-
-| 来源 | 字段 | 原始值 |
-|---|---|---|
-| `resources/app/package.json` | `name` / `productName` / `version` | `client.pro.lceda.cn` / `JLCEDA_Pro` / `3.2.186.b52e3e87` |
-| `resources/app/version.txt` | 产品构建 | `3.2.186.b52e3e87.3e236c, 08/21/2026` |
-| 注册表 Uninstall | `DisplayName` / `DisplayVersion` / `Publisher` | `嘉立创EDA(专业版) 3.2.186` / `3.2.186` / `嘉立创EDA` |
-| `resources/app/assets/pro-versions/` | 构建目录名 | `3.2.186.b52e3e87` |
-| 安装根目录 `version` | Electron/框架版本（**非**产品版本） | `v41.2.1-jlc-sa-win-x64.2` |
-
-- 版本类型：**Pro（专业版）**。依据：`productName=JLCEDA_Pro`、`name=client.pro.lceda.cn`、`homepage=https://pro.lceda.cn/`、DisplayName「专业版」；未发现 Std 标识。
-- 产品版本判定为 **`3.2.186`**（build `b52e3e87`）；`v41.2.1-jlc-sa-win-x64.2` 是 Electron/Chromium 框架版本（启动横幅 `electron` 字段同值，与 `node 24.14.1` / `chrome 146.0.7680.188` 并列），不得当作 EDA 产品版本。
-
-### 3.4 包内代码证据（只读扫描 `app.js` / `cli.js`）
-
-- 计数：`process.argv`=9；`headless` / `sessionId` / `doctor` / `--version` / `--help` / `commander` / `yargs` / `--open` / `--export` / `listen(` / `createServer` / `WebSocket` 均为 0。
-- argv 用途：单实例 relaunch；open-file 路径入 argv；日志打印 ARGV；唯一开关 `--edaDebug`。远程模块由 `editor.ini` 从 `modules.lceda.cn` 加载；`mcp`/`stdio` 命中在 base64 串与 spawn 选项，非桥接。
-- `resources/app/cli.js` 为 **46 字节空桩**，原文：`"use strict"; //# sourceMappingURL=cli.js.map`。
-
-## 4. 官方约束与门槛字段
+**最终判定：`cli_available`（Windows native，产品 4.1.126）。** 三条验收判据已满足 **3/3**；真实导出仍未验证，`next_action=verify_export`。
 
 | 字段 | 值 |
 |---|---|
-| `desktop_required` | `true` —— CLI / 本地桥接只随桌面客户端提供；浏览器/在线版不支持 `session`/`bridge`；`SYS_FileSystem` 仅客户端有效，浏览器调用直接 throw。 |
-| `min_version` | `4.1.70`（桌面客户端 V4.1.70 及以上） |
-| `local_version` | `3.2.186`（build `b52e3e87`，Pro），低于 `4.1.70` |
+| `desktop_required` | `true` —— CLI / 本地桥接只随桌面客户端提供；浏览器/在线版不支持 `session`/`bridge`，`SYS_FileSystem` 仅客户端有效，浏览器调用直接 throw。 |
+| `min_version` | `4.1.70` |
+| `local_version` | `4.1.126`（build `e878aa07`，Pro），≥ `4.1.70` |
 | `web_supported` | `false` |
-| `next_action` | `update_or_reinstall`（`local_version < min_version`；复测达标后改为 `retest_cli`） |
+| `next_action` | `verify_export`（复测 open→invoke 导出链路与落盘核对） |
 
-- 官方最新版：**V4.1.126（2026-12-04）**。
+| 侧 | 判定 | 说明 |
+|---|---|---|
+| WSL | `no-cli（仅记录，不作结论）` | `which lceda-pro` / `which lceda` / `which easyeda-pro` 无结果，`command -v` 同名四个 rc=1；不用 WSL interop 跑 Electron 当判定依据。 |
+| Windows native | `cli_available` | 4.1.126 完整路径实测 `--help` / `doctor` / `open --headless true` / `session list` / `session close` 均按 CLI 响应（详见第 3 节）。 |
 
-## 5. 验收判据（三条缺一，仍记 `blocked_pending_update`）
+## 3. 2026-12-09 11:14 环境更新（升级后实测，原生 Windows）
 
-1. `lceda-pro --help` 必须出现 `open` / `invoke` / `session` / `doctor` / `doc` / `format` 子命令；
-2. `lceda-pro doctor` 必须返回 JSON 信封；
-3. `lceda-pro open --headless true` 必须返回 `sessionId`。
+### 3.1 安装包与安装路径
 
-任一条不满足（无输出 / 超时 / 非 JSON / 无 `sessionId`）仍记 `blocked_pending_update`。
+- 安装包：`D:\toolbox\downloads\lceda-pro-windows-x64-4.1.126.exe`，**238,076,248 字节（227 MiB）**；SHA256 `37D7AAF239CDB4397309C20D21AEAA0D5E214973B941AA384FC35FC5883FCE36`。
+- 安装路径：`D:\EDA\JLC-EDA\`；注册表 `DisplayName=嘉立创EDA(专业版) 4.1.126`、`DisplayVersion=4.1.126`、`InstallLocation=D:\EDA\JLC-EDA\`（陈旧的 `D:\JLC_EDA\` 指向已更正）。
+- 产品版本实测：`resources/app/package.json` `version=4.1.126.e878aa07`；`version.txt=4.1.126.e878aa07.837f8b, 12/04/2026`；类型 **Pro**（`productName=JLCEDA_Pro`、`name=client.pro.lceda.cn`、`homepage=https://pro.lceda.cn/`）。根目录 `version=v41.2.1-jlc-sa-win-x64.6` 为 Electron/框架版本，非产品版本。
+- CLI 入口：`resources/app/cli-node.js`（2,467,835B，CLI bundle；`doctor`/`sessionId`/`headless`/`invoke`/`--mcp`/`stop`/`functions` 均有命中）；`preload.js` 暴露 `__CLI_PUSH__` / `__EDA_SESSION_ID__` IPC。PATH 上无 `lceda-pro` shim，调用走完整路径 `D:\EDA\JLC-EDA\lceda-pro.exe`。
 
-## 6. 更新 / 重装建议（需用户确认，本阶段不自动执行）
+### 3.2 命令实测（原始输出存于 `D:\toolbox\downloads\lceda-*.txt`）
 
-- 安装包体积：4.1.x 整包约 **250–260 MB**（第三方商店参考：4.1.117=257.37 MB、4.1.105=249.86 MB，非本机实测）；建议预留 **~300 MB 流量、1–2 GB 磁盘**。
-- 官方客户端**不支持自动更新**，需手动下载安装包；**不要自动安装**，等用户确认后再操作。
-- 安装路径优先 **`D:\toolbox`**，不覆盖现有安装；更新前先记录当前版本（`3.2.186.b52e3e87`）与路径（`D:\EDA\JLC-EDA\`），保留旧目录/配置以便回退。
+1. **`lceda-pro --help`** —— 命令列表：`activate`、`open`、`stop`、`doctor`、`session/{list,close,abort}`、`mode/{switch,query}`、`invoke`、`functions`、`doc/{api,external,format}`、`format/validate`；全局 flags `--help` / `--search` / `--mcp stdio|http`。判据六命令 `open/invoke/session/doctor/doc/format` 全部出现（另含 `stop`/`functions`）。
+2. **`lceda-pro doctor`** —— 原始 JSON：
+   `{"ok":true,"value":{"endpoint":"JLCEDAPro916f4a3f","connected":false,"bridgeVersion":null,"versionMatch":null,"resultChannel":null},"logs":[],"durationMs":3}`
+   `connected:false` 为未打开编辑器时的正常态，不判失败。
+3. **`lceda-pro open --headless true`** —— 原始 JSON：
+   `{"ok":true,"value":{"sessionId":"4fa58b7d-4f55-4c69-a51f-cb5989114ab7","renderId":1,"path":"","headless":true},"logs":[],"durationMs":1206}`
+   `session list` 见该会话 alive；`session close --destroy` 返回 closed；随后 `session list` → `{"ok":true,"value":[],"logs":[],"durationMs":0}`。
+
+- stderr 四次均为 crashpad `TransactNamedPipe ... (0xEA)` 非致命告警，不影响信封。
+- help 原文备注：PowerShell 不捕获该程序 stdout；不要用 `$x = & lceda-pro --help` 或 `> out.txt`，需用管道 `| Out-String` 或 `Start-Process -Wait -RedirectStandardOutput`。
+
+## 4. 升级前历史证据（3.2.186，仅存档；不代表当前状态）
+
+> 以下为升级前旧包的实测与扫描结果，保留用于追溯；旧包已被 4.1.126 覆盖，当前结论以第 3 节为准。
+
+- 旧包产品版本 `3.2.186.b52e3e87`（Pro），安装目录同为 `D:\EDA\JLC-EDA\`；注册表 `InstallLocation=D:\JLC_EDA\` 为陈旧路径（探测前不存在）。
+- 旧包 `--help` / `doctor` / `open --headless true` 实测均按 GUI 启动，30s/60s 超时 `taskkill /T /F` 结束，无 JSON 信封、无 `sessionId`，stderr 空。
+- 旧包代码扫描：`app.js` 中 `headless`/`sessionId`/`doctor`/`--version`/`--help`/`commander`/`yargs`/`listen(`/`createServer`/`WebSocket` 计数均为 0；`resources/app/cli.js` 为 46 字节空桩（`"use strict"; //# sourceMappingURL=cli.js.map`）。**升级后未再检查旧 `cli.js`；该文件已被新包 `cli-node.js` 取代，空桩不能作为当前无入口的依据。**
+- WSL `which` / `command -v` 无结果为环境记录，不作结论。
+
+## 5. 验收判据（3/3 已满足）
+
+| # | 判据 | 状态 | 证据 |
+|---|---|---|---|
+| 1 | `--help` 出现 `open` / `invoke` / `session` / `doctor` / `doc` / `format` | ✅ 满足 | 3.2 节命令列表，六命令齐备，另含 `stop`/`functions` |
+| 2 | `doctor` 返回 JSON 信封 | ✅ 满足 | `ok:true`，`endpoint=JLCEDAPro916f4a3f`；`connected:false` 为未开编辑器正常态 |
+| 3 | `open --headless true` 返回 `sessionId` | ✅ 满足 | `sessionId=4fa58b7d-4f55-4c69-a51f-cb5989114ab7`；`session close --destroy` 后 list 清空 |
+
+- 仍待验证：真实导出链路（`open` → `invoke scripts/export.js` → 解包 Gerber → 核对必需文件与落盘字节）；在其跑通前，导出结论保持未验证。
+
+## 6. 官方约束
+
+- CLI / 本地桥接仅桌面客户端提供，最低 V4.1.70；本机 4.1.126 达标。官方最新版 V4.1.126（2026-12-04）。
+- 浏览器 / 在线版不支持 `session` / `bridge`；`SYS_FileSystem` 仅客户端有效，浏览器调用直接 throw（`web_supported=false`）。
+- 官方客户端不支持自动更新，需手动下载安装包；本次安装经用户确认，安装路径 `D:\EDA\JLC-EDA\`，未覆盖其他版本目录。
 
 ## 7. `.eprj3` 样例判定
 
@@ -105,36 +91,33 @@
 ## 8. 可复现命令
 
 ```powershell
-# Windows native（最终结论依据；完整路径，限时超时 kill 进程树）
+# Windows native（最终结论依据；PATH 无 shim，用完整路径）
 $exe = "D:\EDA\JLC-EDA\lceda-pro.exe"
-foreach ($a in @("--help"), @("doctor")) {
-  $p = Start-Process $exe -ArgumentList $a -WorkingDirectory "D:\EDA\JLC-EDA" -PassThru `
-       -RedirectStandardOutput "$env:TEMP\l.out" -RedirectStandardError "$env:TEMP\l.err"
-  if (-not $p.WaitForExit(30000)) { taskkill /PID $p.Id /T /F; "TIMEOUT-KILLED $a" } else { "EXITED $($p.ExitCode) $a" }
-}
-$p = Start-Process $exe -ArgumentList "open","--headless","true","--path",`
-     "\\wsl.localhost\Ubuntu\home\zjk\WorkBuddy\JLC\pcb-verify\fixtures\blink" `
-     -WorkingDirectory "D:\EDA\JLC-EDA" -PassThru `
-     -RedirectStandardOutput "$env:TEMP\l.out" -RedirectStandardError "$env:TEMP\l.err"
-if (-not $p.WaitForExit(60000)) { taskkill /PID $p.Id /T /F; "TIMEOUT-KILLED open" } else { "EXITED $($p.ExitCode) open" }
+# 注意：PowerShell 不捕获该程序 stdout，用 Start-Process -Wait -RedirectStandardOutput
+$so = "$env:TEMP\lceda.out"; $se = "$env:TEMP\lceda.err"
+Start-Process $exe -ArgumentList "--help" -Wait -RedirectStandardOutput $so -RedirectStandardError $se
+Get-Content $so -Raw
+Start-Process $exe -ArgumentList "doctor" -Wait -RedirectStandardOutput $so -RedirectStandardError $se
+Get-Content $so -Raw
+Start-Process $exe -ArgumentList "open","--headless","true" -Wait -RedirectStandardOutput $so -RedirectStandardError $se
+Get-Content $so -Raw
+Start-Process $exe -ArgumentList "session","list" -Wait -RedirectStandardOutput $so -RedirectStandardError $se
+Get-Content $so -Raw
+# 会话清理：session close --destroy --session <sessionId>
 # 版本原始字段
 Get-Content "D:\EDA\JLC-EDA\resources\app\package.json" -Raw
 Get-Content "D:\EDA\JLC-EDA\resources\app\version.txt" -Raw
-Get-Content "D:\EDA\JLC-EDA\version" -Raw
 Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
   "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
   "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" |
   Where-Object { $_.DisplayName -match "LCEDA|EasyEDA|嘉立创|JLC" } |
-  Select-Object DisplayName, DisplayVersion, InstallLocation, Publisher
+  Select-Object DisplayName, DisplayVersion, InstallLocation
 ```
 
 ```bash
 # WSL（仅记录，不作为最终结论）
 which lceda-pro lceda easyeda-pro
 for c in lceda-pro lceda easyeda-pro easyeda; do command -v "$c" || echo "$c NOTFOUND"; done
-ls /opt; ls ~/.local/bin; ls /usr/local/bin
-find /opt ~/.local /usr/local/bin ~/bin -maxdepth 5 \
-  \( -iname '*lceda*' -o -iname '*easyeda*' -o -iname '*lcpro*' \)
 # eprj3 判定（zip / JSON / magic）
 python3 - <<'PY'
 import zipfile, json, sys
