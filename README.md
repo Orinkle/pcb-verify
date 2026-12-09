@@ -14,6 +14,11 @@
 - **v1（2026-12-04）**：DoD 1–9 通过，验收口径见下方「v1 验收表（DoD）」。
 - **2026-12-07 一轮**：只做测量尺——数据集登记与取数、294 板标定、盲测框架、
   内核诊断模式 / 槽孔解析 / Mode B 降级；不扩功能面。
+- **2026-12-09**：取数与入口收口——`tools/jlc` 在客户端 **4.1.126** 上跑通真实导出
+  （`blink.eprj3` 18 个产物、session 正常关闭）；新增六步薄 runner
+  （`python3 -m cli.pcb_verify run`）与 3 个验收 case（等效 / 缺陷 / 真值不足）。
+  证据：[`docs/research/pipeline-runner-2026-12-09.md`](docs/research/pipeline-runner-2026-12-09.md)、
+  [`docs/research/ecosystem-alignment-2026-12-09.md`](docs/research/ecosystem-alignment-2026-12-09.md)。
 - 294 板标定留痕：[`docs/official-board-findings.md`](docs/official-board-findings.md)；
   整体流程图：[`docs/diagrams/ai-pcb-flow.html`](docs/diagrams/ai-pcb-flow.html)。
 
@@ -23,7 +28,8 @@
 |---|---|---|
 | L0 确定性内核 | `kernel/` | W1–W4 完成：Gerber / 钻孔解析、几何与连通重建、五项等价判定、findings / verdict / manifest 产物、CLI 入口 |
 | 取数 / 用例脚本 | `scripts/` | W6 完成：CLI 探测、生产包导出、用例一条命令入口 |
-| 人类入口薄壳 | `cli/` | `verify` 透传内核、`report` 只读产物出 markdown；不做 L1/L2 归因 |
+| 人类入口薄壳 | `cli/` | `verify` 透传内核、`report` 只读产物出 markdown、`run` 六步流水线（project → export → L0 → 解释 → 校验 → 报告）；解释层不参与判定 |
+| 验收 case | `cases/` | 3 个：baseline（`equivalent`）、M3_missing_via（`defect`）、294_blocked_by_truth（`blocked_by_truth`）；`scripts/run-cases.sh` 一条命令出表 |
 | 评审层 L1/L2 | `agents/` | W7 完成：薄提示 + 只读工具白名单 + 越权校验器（降级 / 改证据 / 输出 verdict 均拒绝） |
 | 模型适配层 | `providers/` | W7 骨架：DeepSeek 优先，可插换厂商；无 Key 走 MockProvider |
 | 案例与回归 | `fixtures/` `eval/` | W5 完成：1 基线 + 4 单点变异体 + `run_all.py` 一条命令出通过表 |
@@ -39,6 +45,44 @@
 
 分工原则：连通性、焊盘归属、网表等价有确定性真值，交给算法；
 模型只负责解释为什么错、怎么改，**不负责是否错**。
+
+## 六步流水线（一条命令）
+
+`python3 -m cli.pcb_verify run` 把 project → export → L0 → 解释 → 校验 → 报告 串成一条链，
+每一步只调既有入口，不重写判定：
+
+```bash
+# 三个 case 一起跑：equivalent / defect / blocked_by_truth 各一条
+bash scripts/run-cases.sh
+
+# 单跑一个
+bash scripts/run-pipeline.sh --case cases/M3_missing_via.yaml --out out/pipeline/M3
+```
+
+产物：`report.md`（六步留痕 / 五项检查 / 缺陷与解释 / 边界）、`run.json`、`l0/`、`l1.json`、`l2.json`。
+L0 出 verdict；L1 只追加 `severity` / `pre_existing` / `rationale`；L2 只追加
+`attribution` / `suggested_fix`；两段都要过 `agents.validate`，越权或解释失败即该步 failed，
+不会带着未校验的解释出报告。
+
+**导出与核验分两段跑**：`lceda-pro` 只随 Windows 桌面客户端提供，而 `kernel/` 依赖 POSIX
+（`resource` / `os.uname`；Windows 原生 Python 直接报 `No module named 'resource'`）。所以：
+
+```powershell
+# ① Windows 原生（仓库的 Windows 副本里）：真实导出
+python -m cli.pcb_verify run --case cases/baseline.yaml --out runs/blink-export --export-only
+```
+
+```bash
+# ② WSL：对 ① 的 package/ 核验（EXPORT 换成 ① 产物目录在本机的路径）
+EXPORT=<①产物目录>/package
+python3 -m cli.pcb_verify run \
+  --package   "$EXPORT" \
+  --truth     "$EXPORT/netlist.net" \
+  --pad-truth "$EXPORT/pad-truth.json" \
+  --out out/pipeline/blink
+```
+
+实测：① 导出 18 个产物、session 正常关闭；② 对这批产物判 `equivalent`、findings 为空。
 
 ## 三条命令验收
 
@@ -115,12 +159,20 @@ python3 -m eval.blind.score --findings <run> --key <key.json>
 
 ## 取数与适配
 
-JLCEDA 客户端 CLI 的适配层骨架在 [`tools/jlc/`](tools/jlc/)；命令族、JSON 信封契约、
+JLCEDA 客户端 CLI 的适配层在 [`tools/jlc/`](tools/jlc/)；命令族、JSON 信封契约、
 `.eprj3` 目录结构与 Windows 侧调用写法见
-[`docs/research/jlc-cli.md`](docs/research/jlc-cli.md)。真实 `lceda-pro` 需在
-Windows 侧安装桌面客户端 v4.1.70+ 并暴露 CLI；本轮 WSL / Windows 两侧探测均
-`blocked`，只交付 mock 契约，未从 `.eprj3` 真实导出过。本轮适配与实验结论见
-[`docs/2026-12-07-optimization-dod.md`](docs/2026-12-07-optimization-dod.md)。
+[`docs/research/jlc-cli.md`](docs/research/jlc-cli.md)。真实 `lceda-pro` 需安装桌面客户端
+v4.1.70+ 并暴露 CLI；已在 **4.1.126** 上跑通：`blink.eprj3` 导出 18 个产物
+（netlist / BOM / Gerber 9 层 + 2 DRL / PNP / pad-truth），`session close --destroy` 正常，
+产物落盘且非空。两次导出的 netlist / pad-truth / BOM / PNP 哈希稳定，Gerber 与钻孔只有
+G04 时间戳与未使用光圈的差异（几何一致）。全链路证据见
+[`docs/research/ecosystem-alignment-2026-12-09.md`](docs/research/ecosystem-alignment-2026-12-09.md)，
+流水线与 case 实测见
+[`docs/research/pipeline-runner-2026-12-09.md`](docs/research/pipeline-runner-2026-12-09.md)。
+
+> 口径：WSL 内探测到的 `cli-not-found` 只是环境记录（CLI 是 Windows 桌面客户端），
+> 不作链路结论；核验侧 `kernel/` 依赖 POSIX 标准库，Windows 原生跑不了 L0 ——
+> 因此导出与核验按上节分两段跑，别把两段当成一条命令的失败。
 
 ## 命中编排变体
 
@@ -178,8 +230,14 @@ L1/L2 编排层提供 v0–v4 五个变体与确定性路由：[`skills/`](skill
 ## 已知限制
 
 - 294 板 precision 0.000，7 条全为待定，只能当回归基线。
+- 294 板 pad-truth 仍是历史 719/8 截断样本，未用 CLI 重导；因此其结论只能到
+  `blocked_by_truth`，不能当板级缺陷结论。
 - Ucamco 等公开样本无网表，只能做解析/干净板误报测试。
 - Gerber 形式的钻孔图（X2/X3 `%TF.FileFunction,Plated/NonPlated`）暂不支持，只认 `Drill_*.DRL`。
+- `kernel/` 依赖 POSIX 标准库（`resource` / `os.uname`），Windows 原生 Python 只能跑导出
+  （`--export-only`），核验须在 WSL 侧对导出的生产包复跑。
+- 解释层默认走离线规则表；`--explain model` 接真实厂商**未联调**（无 Key），只过了
+  `MockProvider` 单测。
 
 ## License
 
