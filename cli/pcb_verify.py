@@ -2,6 +2,8 @@
 """pcb-verify 人类入口薄壳。
 
 - ``verify``：透传参数给 L0 内核（``kernel.cli.run``）完成解析 / 重建 / 判定。
+- ``run``：六步流水线（project → export → L0 → 解释 → 校验 → 报告），
+  实现在 ``cli/pipeline.py``；本层只做分发，不重写任何一步。
 - ``report``：只读已有 ``findings.json`` / ``verdict.json``，汇总成 markdown；
   不做 L1/L2 归因、不修改工程文件。
 
@@ -72,6 +74,16 @@ def _cmd_report(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+
+    # verify / run 的参数必须原样透传：argparse 的 REMAINDER 挂在 subparser 上
+    # 抓不到 --xxx 这类选项，会把整段参数判成 unrecognized。这里在解析前分流。
+    if argv and argv[0] == "verify":
+        return _cmd_verify(argv[1:])
+    if argv and argv[0] == "run":
+        from cli.pipeline import main as run_pipeline
+        return run_pipeline(argv[1:])
+
     ap = argparse.ArgumentParser(prog="pcb_verify")
     sub = ap.add_subparsers(dest="command", required=True)
 
@@ -82,9 +94,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     r.add_argument("--out", required=True, help="verify 产物目录")
     r.add_argument("--report", default=None, help="报告输出路径")
 
+    p = sub.add_parser(
+        "run", help="六步流水线：project → export → L0 → 解释 → 校验 → 报告")
+    p.add_argument("rest", nargs=argparse.REMAINDER)
+
     args = ap.parse_args(argv)
     if args.command == "verify":
         return _cmd_verify(args.rest)
+    if args.command == "run":
+        from cli.pipeline import main as run_pipeline
+        return run_pipeline(args.rest)
     return _cmd_report(args)
 
 
