@@ -1,0 +1,12 @@
+# M3_missing_via：删掉 (3.810,2.032) 的钻孔、保留多层过孔闪片，
+# 制造「同点多层闪片但无钻孔」形态。期望命中 MISSING_VIA，状态 defect。
+#
+# 变异体只有生产包，没有对应工程，故不给 project（project 步骤 skipped）。
+id: M3_missing_via
+export: false
+package: fixtures/mutants/M3_missing_via
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+expect_status: defect
+expect_codes: [MISSING_VIA]
+allowed_extra: [OPEN_CIRCUIT, PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]

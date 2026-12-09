@@ -1,0 +1,13 @@
+# baseline：合法 blink 工程，五项检查全 PASS，期望 pipeline 状态 equivalent。
+#
+# project + export 走真实 CLI（Windows 侧可用时）；导出不可用则回落
+# package 指定的预置生产包，并在 export 步骤如实记 skipped。
+id: baseline
+project: fixtures/blink/blink.eprj3
+export: true
+package: fixtures/blink/out
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+expect_status: equivalent
+expect_codes: []
+allowed_extra: []

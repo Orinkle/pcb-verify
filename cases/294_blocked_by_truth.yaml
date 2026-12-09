@@ -1,0 +1,14 @@
+# 294_blocked_by_truth：官方 294 器件四层板（仓库外）。
+# pad-truth 声明 padCount=719，数组实际只有 8 条 → 真值覆盖率 0.0111，
+# 板级结论不成立：状态应为 blocked_by_truth，而不是"缺陷"或"通过"。
+#
+# 生产包路径由环境变量给出，仓库内不写本机绝对路径；未设置时本 case 记 SKIP。
+id: 294_blocked_by_truth
+requires_env: PCB_VERIFY_OFFICIAL
+export: false
+package: ${PCB_VERIFY_OFFICIAL}
+truth: ${PCB_VERIFY_OFFICIAL}/netlist.net
+pad_truth: ${PCB_VERIFY_OFFICIAL}/pad-truth.json
+expect_status: blocked_by_truth
+expect_codes: [PAD_TRUTH_COVERAGE]
+allowed_extra: [PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH, DANGLING_TRACK, DRILL_HIT_UNMATCHED, DRILL_FEATURE_UNSUPPORTED, MISSING_VIA]
