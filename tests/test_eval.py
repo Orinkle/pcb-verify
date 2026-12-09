@@ -30,6 +30,7 @@ class TestCaseMatrix(unittest.TestCase):
                 "M1_open_circuit",
                 "M2_short",
                 "M3_missing_via",
+                "M3_missing_via_real",
                 "M4_missing_pad",
             },
         )

@@ -1,0 +1,10 @@
+# M3 缺钻孔（真导出包变异）：由真导出包 runs/2026-12-09/D03-cli/blink 复制后删掉
+# (3.810,2.032) 两处钻孔。实测命中 MISSING_VIA @ (3.810,2.032)，另带 4 条派生 code。
+id: M3_missing_via_real
+package: fixtures/mutants/M3_missing_via_real
+truth: fixtures/blink/out/netlist.net
+pad_truth: fixtures/blink/pad-truth.json
+mode: observe
+expect_verdict: not_equivalent
+expect_codes: [MISSING_VIA]
+allowed_extra: [OPEN_CIRCUIT, PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH]

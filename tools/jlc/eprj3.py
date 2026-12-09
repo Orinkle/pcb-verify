@@ -13,6 +13,14 @@
 
 字段拿不到一律填 ``None`` 并记入 ``warnings``，不猜测、不补默认值。
 只依赖 Python 标准库。
+
+完整性 gate
+-----------
+外部工程存在「记录头还在、body 真值被剥离」的上传形态（行内只剩
+``header|||``，body 解析为空 dict）。此类工程解析不报错，但抽出的
+网络 / 器件明细是假结论。``load()`` 因此对 ``COMPONENT``、``PAD_NET``
+两类关键记录统计 body 完整率，返回 ``integrity`` 与 ``degraded`` 标记；
+**只追加键**，既有键名与语义不变。
 """
 
 from __future__ import annotations
@@ -29,6 +37,28 @@ _SUPPORTED_FORMS = (
     "supported forms: (a) a single .eprj3 index JSON file; "
     "(b) a folder containing a .eprj3 index JSON plus pcb/ sch/ subdirectories"
 )
+
+# 完整性 gate 阈值（``integrity[*].ratio`` = 非空 body 占比，越大越完整）。
+#
+# 实测来源：2026-12-09 在本 worktree 内对三个本地样本逐行统计
+# （COMPONENT / PAD_NET 记录条数，body 为空 dict 记为 empty）：
+#
+#   样本                              COMPONENT total/empty/ratio   PAD_NET total/empty/ratio
+#   fixtures/blink/blink.eprj3        3 / 0 / 1.0000                6 / 0 / 1.0000
+#   stm32ruler/STM32Ruler_Demo.eprj3  76 / 44 / 0.4211              394 / 213 / 0.4594
+#   passkeyband/RealPassKeyBand.eprj3 78 / 28 / 0.6410              269 / 62 / 0.7695
+#
+# 完整样本（blink）两类记录 ratio 最大值 = 1.0000；剥离样本 ratio 最小值
+# = 0.4211（stm32ruler COMPONENT）。阈值取 0.90，落在
+# (0.4211, 1.0000) 空档内：
+#   - 距完整样本下界余量 1.0000 - 0.90 = 0.1000，blink 不会被误判 degraded；
+#   - 距最接近的剥离样本最弱类型（passkeyband COMPONENT 0.6410）余量
+#     0.90 - 0.6410 = 0.2590，stm32ruler / passkeyband 都不会被放过。
+# 某类记录条数为 0 时该类不参与判定（ratio 记 1.0）。
+_INTEGRITY_MIN_RATIO = 0.90
+
+# 纳入完整性统计的关键记录类型（新增类型只在此处与 integrity 装配处追加）。
+_INTEGRITY_RECORD_TYPES = ("COMPONENT", "PAD_NET")
 
 
 class Eprj3Error(Exception):
@@ -187,8 +217,17 @@ def load(path: str | Path) -> Dict[str, Any]:
           "nets": [...],           # 每项 {name, pad_count}
           "components": [...],     # 每项 {refdes, value, x_mm, y_mm}
           "counts": {"pads", "nets", "components", "sheets"},
+          "integrity": {           # 关键记录 body 完整率（只追加键）
+            "COMPONENT": {"total", "empty", "ratio"},
+            "PAD_NET":   {"total", "empty", "ratio"},
+          },
+          "degraded": bool,        # 任一关键记录类型 ratio < 阈值 → True
           "warnings": [str],
         }
+
+    ``integrity[*].ratio`` 为非空 body 占比（``(total - empty) / total``，
+    total 为 0 时记 1.0）；``total`` 对应该类型记录的实际条数，
+    ``empty`` 对应 body 为空 dict 的条数。
 
     解析失败抛 :class:`Eprj3Error`；字段缺失填 ``None`` 并记 warning。
     """
@@ -217,6 +256,12 @@ def load(path: str | Path) -> Dict[str, Any]:
     pad_net_rows: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
     net_rows: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
 
+    # 完整性计数：逐条记录计数（同一 id 重复出现仍逐条累加）；
+    # body 为空 dict（剥离后留下的 ``header|||`` 形态）记为 empty。
+    integrity_counts: Dict[str, List[int]] = {
+        rec_type: [0, 0] for rec_type in _INTEGRITY_RECORD_TYPES
+    }
+
     pcb_dir = root / "pcb"
     if not pcb_dir.is_dir():
         warnings.append(f"pcb-dir-missing: {pcb_dir.name}")
@@ -239,11 +284,17 @@ def load(path: str | Path) -> Dict[str, Any]:
                     for header, body in seg["rows"]:
                         rec_type = header.get("type")
                         if rec_type == "COMPONENT":
+                            integrity_counts["COMPONENT"][0] += 1
+                            if not body:
+                                integrity_counts["COMPONENT"][1] += 1
                             pcb_components[str(header.get("id"))] = body
                         elif rec_type == "ATTR":
                             comp_id = str(body.get("parentId") or "")
                             component_attrs.setdefault(comp_id, []).append(body)
                         elif rec_type == "PAD_NET":
+                            integrity_counts["PAD_NET"][0] += 1
+                            if not body:
+                                integrity_counts["PAD_NET"][1] += 1
                             pad_net_rows.append((header, body))
                         elif rec_type == "NET":
                             net_rows.append((header, body))
@@ -384,11 +435,28 @@ def load(path: str | Path) -> Dict[str, Any]:
         "sheets": sheet_count,
     }
 
+    # ---- 完整性 gate -------------------------------------------------------- #
+    integrity: Dict[str, Dict[str, Any]] = {}
+    for rec_type, (total, empty) in integrity_counts.items():
+        ratio = 1.0 if total == 0 else (total - empty) / total
+        integrity[rec_type] = {
+            "total": total,
+            "empty": empty,
+            "ratio": ratio,
+        }
+
+    degraded = any(
+        stats["total"] > 0 and stats["ratio"] < _INTEGRITY_MIN_RATIO
+        for stats in integrity.values()
+    )
+
     return {
         "index": index,
         "pads": pads,
         "nets": nets,
         "components": components,
         "counts": counts,
+        "integrity": integrity,
+        "degraded": degraded,
         "warnings": warnings,
     }
