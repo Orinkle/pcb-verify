@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Orinkle/pcb-verify/schemas/alignment-report.schema.json",
   "title": "AlignmentReport",
-  "description": "嘉立创生态导出契约对齐报告：把工程 / 网表 / Gerber / 钻孔 / pad-truth / BOM / 贴装的计数逐项对齐。缺数据记 unknown，不猜测；不可推导的对照（如 Gerber 网络数）固定 unknown 并写明原因。",
+  "description": "嘉立创生态导出契约对齐报告。报告分三块：truth_coverage（真值覆盖）、alignment_checks（可对齐/可判定检查）、mismatches（双方可信且口径可比、确实不等的项）。真值覆盖不足属真值不可用，不记 fail；口径不可比的对照放 unknown，不进 mismatches。",
   "type": "object",
   "required": [
     "schema_version",
@@ -10,8 +10,10 @@
     "project",
     "export_dir",
     "status",
+    "truth_coverage",
     "sources",
-    "checks",
+    "alignment_checks",
+    "mismatches",
     "summary"
   ],
   "additionalProperties": false,
@@ -35,8 +37,34 @@
     },
     "status": {
       "type": "string",
-      "enum": ["aligned", "mismatch", "blocked"],
-      "description": "aligned：全部检查通过；mismatch：存在 fail 检查；blocked：必需文件缺失 / 导出目录不存在。"
+      "enum": ["aligned", "partial", "blocked", "blocked_by_truth", "mismatch"],
+      "description": "aligned：可比检查全部通过；partial：无 mismatch，但存在 unknown/blocked；blocked：必需文件缺失；blocked_by_truth：必需文件齐备但真值覆盖不足/不可解析；mismatch：存在可比且确实不等的项。"
+    },
+    "truth_coverage": {
+      "type": "object",
+      "required": ["declared", "actual", "ratio", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "declared": {
+          "type": ["integer", "null"],
+          "description": "pad-truth 声明的 padCount；缺失为 null。"
+        },
+        "actual": {
+          "type": ["integer", "null"],
+          "description": "pads 数组按 ref.pin 去重后的实际条数；缺失为 null。"
+        },
+        "ratio": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "actual / declared；声明缺失或为 0 时为 null。"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "insufficient", "unknown"],
+          "description": "ok：覆盖率达标；insufficient：覆盖率低于下限；unknown：真值缺失或不可解析。"
+        }
+      }
     },
     "sources": {
       "type": "object",
@@ -51,7 +79,7 @@
         }
       }
     },
-    "checks": {
+    "alignment_checks": {
       "type": "array",
       "items": {
         "type": "object",
@@ -76,24 +104,45 @@
           "right": {"$ref": "#/$defs/side"},
           "status": {
             "type": "string",
-            "enum": ["pass", "fail", "unknown"],
-            "description": "unknown：缺数据或不可推导，未做对照判定。"
+            "enum": ["pass", "fail", "unknown", "blocked"],
+            "description": "unknown：缺数据或不可推导；blocked：真值/工程侧不可用导致对照阻断；fail：可比且确实不等（同时进 mismatches）。"
           },
           "reason": {
             "type": "string",
-            "description": "判定依据、口径提示与留痕；unknown 必须写明缺什么 / 为什么不可推导。"
+            "description": "判定依据、口径提示与留痕；unknown/blocked 必须写明缺什么 / 为什么不可用。"
           }
+        }
+      }
+    },
+    "mismatches": {
+      "type": "array",
+      "description": "仅放双方都有可信数据、语义口径可比且确实不等的项；口径不可比的对照不进此列表。",
+      "items": {
+        "type": "object",
+        "required": ["id", "left", "right", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "left": {"$ref": "#/$defs/side"},
+          "right": {"$ref": "#/$defs/side"},
+          "reason": {"type": "string"}
         }
       }
     },
     "summary": {
       "type": "object",
-      "required": ["pass", "fail", "unknown"],
+      "required": ["pass", "fail", "unknown", "blocked", "truth_coverage_ratio"],
       "additionalProperties": false,
       "properties": {
         "pass": {"type": "integer", "minimum": 0},
         "fail": {"type": "integer", "minimum": 0},
-        "unknown": {"type": "integer", "minimum": 0}
+        "unknown": {"type": "integer", "minimum": 0},
+        "blocked": {"type": "integer", "minimum": 0},
+        "truth_coverage_ratio": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "schema_errors": {

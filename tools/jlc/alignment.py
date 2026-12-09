@@ -3,18 +3,29 @@
 把 `.eprj3` / netlist / Gerber / 钻孔 / pad-truth / BOM / placement 的计数
 对齐成一份 :ref:`alignment-report.schema.json` 描述的报告。
 
-设计口径（与 2026-12-09 D03 对齐任务一致）：
+报告分三块：
 
-- 缺数据一律记 ``unknown``，不猜测、不用焊盘数冒充网络数。
-- RS-274X Gerber 不含网络语义，「Gerber 网络数」检查固定 ``unknown``。
+- ``truth_coverage``：pad-truth 声明数 / 实际条数 / 覆盖率 / 覆盖状态
+  （``ok`` / ``insufficient`` / ``unknown``）。真值覆盖不足是**真值不可用**，
+  不是「对齐失败」，不得记 fail。
+- ``alignment_checks``：能对齐或可判定的检查；缺数据记 ``unknown``，真值
+  不可用记 ``blocked``。
+- ``mismatches``：仅放「双方都有可信数据且语义口径可比、确实不等」的项；
+  口径不可比（如 BOM 聚合行 vs PNP 逐位号行）一律放 ``unknown``，不进 mismatches。
+
+设计口径：
+
+- 不猜测、不用焊盘数冒充网络数；RS-274X Gerber 不含网络语义，
+  「Gerber 网络数」检查固定 ``unknown``。
 - 只依赖标准库 + 仓库内 ``kernel`` / ``tools.jlc.eprj3``（后者可选导入，
-  S1 未交付时相关检查记 ``unknown``）。
+  不可用时相关检查记 ``unknown``）。
 
 公开入口：
 
 - :func:`check`：纯函数，返回报告 dict。
 - :func:`main` / CLI：``python3 -m tools.jlc.alignment --project <p> --export <dir> [--out path]``。
-  退出码：``aligned=0``，``mismatch=1``，``blocked=3``。
+  退出码：``aligned=0``，``partial=0``，``blocked=3``，``blocked_by_truth=3``，
+  ``mismatch=1``。
 """
 
 from __future__ import annotations
@@ -34,8 +45,17 @@ from kernel import package as package_mod
 
 SCHEMA_VERSION = "1.0.0"
 
+# 真值覆盖率下限：实际条数 / 声明 padCount 低于此值判 insufficient。
+TRUTH_COVERAGE_MIN_RATIO = 0.95
+
 # 顶层状态 -> 进程退出码。
-_EXIT_BY_STATUS = {"aligned": 0, "mismatch": 1, "blocked": 3}
+_EXIT_BY_STATUS = {
+    "aligned": 0,
+    "partial": 0,
+    "blocked": 3,
+    "blocked_by_truth": 3,
+    "mismatch": 1,
+}
 
 _COPPER_SUFFIXES = {".gtl", ".gbl", ".g1", ".g2", ".g3", ".g4", ".gp1"}
 
@@ -214,6 +234,48 @@ def _bom_qty_total(path: Path) -> Optional[int]:
 
 
 # --------------------------------------------------------------------------- #
+# 真值覆盖（truth_coverage）
+# --------------------------------------------------------------------------- #
+
+
+def _truth_coverage(export_dir: Path
+                     ) -> Tuple[Dict[str, Any], Optional[Path], str, Optional[str]]:
+    """计算真值覆盖率。
+
+    返回 ``(coverage, truth_path, truth_state, detail)``；
+    ``truth_state`` ∈ ``missing`` / ``parse-error`` / ``ok``，
+    ``detail`` 为解析失败时的错误详情（其余为 None）。
+    """
+    unknown = {"declared": None, "actual": None, "ratio": None,
+               "status": "unknown"}
+    truth_files = _locate_pad_truth(export_dir)
+    if not truth_files:
+        return unknown, None, "missing", None
+    truth_path = truth_files[0]
+    try:
+        data = json.loads(truth_path.read_text(encoding="utf-8", errors="replace"))
+        entries = data.get("pads") or []
+        keys = {f"{e.get('ref') or '?'}.{e.get('num')}" for e in entries}
+        actual = len(keys)
+        declared_raw = data.get("padCount")
+        declared = int(declared_raw) if declared_raw is not None else actual
+    except Exception as exc:
+        return unknown, truth_path, "parse-error", \
+            f"{type(exc).__name__}: {exc}"
+
+    ratio = (actual / declared) if declared > 0 else None
+    if ratio is None:
+        status = "unknown"
+    elif ratio < TRUTH_COVERAGE_MIN_RATIO:
+        status = "insufficient"
+    else:
+        status = "ok"
+    return ({"declared": declared, "actual": actual,
+             "ratio": round(ratio, 6) if ratio is not None else None,
+             "status": status}, truth_path, "ok", None)
+
+
+# --------------------------------------------------------------------------- #
 # 检查实现
 # --------------------------------------------------------------------------- #
 
@@ -234,7 +296,7 @@ def _check_eprj3_parse(project: Path, eprj_path: Optional[Path],
                 "未解析工程结构，未伪造计数。")
         return _make_check(
             "eprj3_parse",
-            _side(eprj_path.name, None), _side("eprj3", None), "fail",
+            _side(eprj_path.name, None), _side("eprj3", None), "blocked",
             f".eprj3 解析失败：{eprj_error}")
     counts = _counts(doc)
     usable = bool(counts.get("pads") is not None and counts.get("nets") is not None)
@@ -249,78 +311,88 @@ def _check_eprj3_parse(project: Path, eprj_path: Optional[Path],
 
 
 def _check_netlist_nets(export_dir: Path, doc: Any,
-                        eprj_error: Optional[str]) -> Dict[str, Any]:
+                        eprj_error: Optional[str]) -> Tuple[Dict[str, Any], bool]:
+    """返回 (check, is_mismatch)。网络数两侧语义可比，不等才进 mismatches。"""
     netlist_files = _locate_netlist(export_dir)
     if not netlist_files:
-        return _make_check(
+        return (_make_check(
             "netlist_nets", _side("netlist", None), _side("eprj3", None),
-            "unknown", "导出包内无 netlist.net，缺网络数对照侧。")
+            "unknown", "导出包内无 netlist.net，缺网络数对照侧。"), False)
     try:
         nets, _ = package_mod.load_netlist(str(netlist_files[0]))
         net_count = len(nets)
     except Exception as exc:
-        return _make_check(
+        return (_make_check(
             "netlist_nets", _side(netlist_files[0].name, None),
-            _side("eprj3", None), "fail",
-            f"网表解析失败：{type(exc).__name__}: {exc}")
+            _side("eprj3", None), "blocked",
+            f"网表解析失败：{type(exc).__name__}: {exc}"), False)
     if doc is None:
         reason = ("无可用 .eprj3 工程计数"
                   + (f"（{eprj_error}）" if eprj_error else "，工程侧网络数缺失")
                   + "；仅记录网表侧网络数，不做对照判定。")
-        return _make_check(
+        return (_make_check(
             "netlist_nets", _side(netlist_files[0].name, net_count),
-            _side("eprj3", None), "unknown", reason)
+            _side("eprj3", None), "unknown", reason), False)
     eprj_nets = _counts(doc).get("nets")
     if eprj_nets is None:
-        return _make_check(
+        return (_make_check(
             "netlist_nets", _side(netlist_files[0].name, net_count),
             _side("eprj3", None), "unknown",
-            ".eprj3 计数中未见 nets 字段，工程侧网络数缺失。")
-    status = "pass" if net_count == eprj_nets else "fail"
-    reason = ("网表网络数与工程 nets 数一致。" if status == "pass"
-              else f"网表网络数 {net_count} 与工程 nets 数 {eprj_nets} 不一致。")
-    return _make_check(
+            ".eprj3 计数中未见 nets 字段，工程侧网络数缺失。"), False)
+    if net_count == eprj_nets:
+        return (_make_check(
+            "netlist_nets", _side(netlist_files[0].name, net_count),
+            _side("eprj3", eprj_nets), "pass",
+            "网表网络数与工程 nets 数一致。"), False)
+    reason = f"网表网络数 {net_count} 与工程 nets 数 {eprj_nets} 不一致（两侧语义可比）。"
+    return (_make_check(
         "netlist_nets", _side(netlist_files[0].name, net_count),
-        _side("eprj3", eprj_nets), status, reason)
+        _side("eprj3", eprj_nets), "fail", reason), True)
 
 
-def _check_pads_truth_vs_gerber(export_dir: Path) -> Dict[str, Any]:
-    truth_files = _locate_pad_truth(export_dir)
-    if not truth_files:
+def _check_pads_truth_vs_gerber(export_dir: Path, coverage: Dict[str, Any],
+                                 truth_state: str,
+                                 detail: Optional[str] = None) -> Dict[str, Any]:
+    """真值侧对照；真值不可用 / 覆盖不足记 blocked，口径不可比记 unknown。"""
+    if truth_state == "missing":
         return _make_check(
             "pads_truth_vs_gerber", _side("pad-truth", None),
             _side("gerber", None), "unknown",
             "缺 pad-truth.json，焊盘真值侧缺失。")
-    truth_path = truth_files[0]
-    try:
-        data = json.loads(truth_path.read_text(encoding="utf-8", errors="replace"))
-        entries = data.get("pads") or []
-        keys = {f"{e.get('ref') or '?'}.{e.get('num')}" for e in entries}
-        truth_count = len(keys)
-        declared = data.get("padCount")
-    except Exception as exc:
+    if truth_state == "parse-error":
         return _make_check(
-            "pads_truth_vs_gerber", _side(truth_path.name, None),
-            _side("gerber", None), "fail",
-            f"pad-truth 解析失败：{type(exc).__name__}: {exc}")
+            "pads_truth_vs_gerber", _side("pad-truth", None),
+            _side("gerber", None), "blocked",
+            f"pad-truth 不可解析（{detail}），焊盘级真值对照阻断（不计 fail）。")
+    if coverage["status"] == "insufficient":
+        return _make_check(
+            "pads_truth_vs_gerber",
+            _side("pad-truth actual", coverage["actual"]),
+            _side("gerber", None), "blocked",
+            f"真值覆盖不足：实际 {coverage['actual']} / 声明 {coverage['declared']} "
+            f"= {coverage['ratio']}，低于下限 {TRUTH_COVERAGE_MIN_RATIO}；"
+            "焊盘级对照被阻断，属真值不可用，不是对齐失败。")
+    truth_count = coverage["actual"]
     gerber_count, notes = _gerber_pad_count(export_dir)
-    status = "pass" if truth_count == gerber_count else "fail"
-    reason = (
-        f"pad-truth 去重后 {truth_count} 条 vs Gerber 铜层 flash {gerber_count} 个；"
-        + ("两侧计数一致。" if status == "pass" else "两侧计数不一致。"))
-    if declared is not None and int(declared) != truth_count:
-        reason += (f" 注意：pad-truth 声明 padCount={declared}，"
-                   f"实际数组 {truth_count} 条（声明与数组不符，已知导出异常）。")
-    reason += (" 口径提示：通孔/贴片焊盘会在多层重复 flash，overlay/单面板等"
-               "结构也会造成两侧计数不完全可比。")
+    if truth_count == gerber_count:
+        reason = f"pad-truth 去重后 {truth_count} 条 vs Gerber 铜层 flash {gerber_count} 个，一致。"
+        status = "pass"
+    else:
+        # 口径不可比：Gerber flash 含多层通孔重复，不据此判 mismatch，交坐标级匹配复核。
+        status = "unknown"
+        reason = (f"pad-truth 去重后 {truth_count} 条 vs Gerber 铜层 flash {gerber_count} 个，"
+                  "计数不等；两侧口径不可比（通孔/贴片焊盘在多层重复 flash，"
+                  "overlay/单面板亦有差异），不判 mismatch，需坐标级匹配复核。")
+    reason += (" 口径提示：真值按唯一 ref.pin 计数，Gerber 按层 flash 计数。")
     if notes:
         reason += " 解析留痕：" + "; ".join(notes)
     return _make_check(
-        "pads_truth_vs_gerber", _side(truth_path.name, truth_count),
+        "pads_truth_vs_gerber", _side("pad-truth", truth_count),
         _side("gerber copper flashes", gerber_count), status, reason)
 
 
 def _check_bom_vs_placement(export_dir: Path) -> Dict[str, Any]:
+    """BOM / PNP 行口径不可比：两侧都有也只记 unknown，不进 mismatches。"""
     bom_files = _find_csv(export_dir, ("bom",))
     pnp_files = _find_csv(export_dir, ("pnp", "placement"))
     if not bom_files:
@@ -336,17 +408,13 @@ def _check_bom_vs_placement(export_dir: Path) -> Dict[str, Any]:
     bom_rows = _data_rows(bom_path)
     pnp_rows = _data_rows(pnp_path)
     bom_qty = _bom_qty_total(bom_path)
-    status = "pass" if bom_rows == pnp_rows else "fail"
-    reason = (
-        f"BOM 数据行 {bom_rows} vs PNP 数据行 {pnp_rows}；"
-        + ("两侧行数一致。" if status == "pass" else "两侧行数不一致。"))
-    reason += (" 口径提示：BOM 按位号聚合（一行多件），PNP 逐位号一行，"
-               "行数天然不可直接相等；")
+    reason = (f"BOM 聚合行 {bom_rows} vs PNP 逐位号行 {pnp_rows}；行口径不可比，"
+              "不判 mismatch。")
     if bom_qty is not None:
-        reason += f"BOM 数量合计 {bom_qty}，PNP 位号 {pnp_rows}，供组件级对照。"
+        reason += f" 组件级参考：BOM 数量合计 {bom_qty}，PNP 位号 {pnp_rows}，差异待核。"
     return _make_check(
         "bom_vs_placement", _side(bom_path.name, bom_rows),
-        _side(pnp_path.name, pnp_rows), status, reason)
+        _side(pnp_path.name, pnp_rows), "unknown", reason)
 
 
 def _check_layers_vs_files(export_dir: Path, doc: Any) -> Dict[str, Any]:
@@ -429,6 +497,27 @@ def _check_sha256_stability(export_dir: Path) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
+# 状态聚合
+# --------------------------------------------------------------------------- #
+
+
+def _classify_status(required_ok: bool, truth_state: str,
+                     coverage_status: str,
+                     mismatches: List[Dict[str, Any]],
+                     checks: List[Dict[str, Any]]) -> str:
+    """按优先级聚合顶层状态：blocked > blocked_by_truth > mismatch > partial > aligned。"""
+    if not required_ok:
+        return "blocked"
+    if truth_state == "parse-error" or coverage_status == "insufficient":
+        return "blocked_by_truth"
+    if mismatches:
+        return "mismatch"
+    if any(c["status"] in ("unknown", "blocked") for c in checks):
+        return "partial"
+    return "aligned"
+
+
+# --------------------------------------------------------------------------- #
 # 报告装配
 # --------------------------------------------------------------------------- #
 
@@ -445,33 +534,38 @@ def check(project: Path, export_dir: Path,
     export_dir = Path(export_dir)
 
     if not export_dir.is_dir():
-        report = {
+        blocked_check = _make_check(
+            "required_files", _side("export_dir", None),
+            _side("exists", 0), "fail", f"导出目录不存在：{export_dir}")
+        return {
             "schema_version": SCHEMA_VERSION,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "project": project.name,
             "export_dir": export_dir.name,
             "status": "blocked",
+            "truth_coverage": {"declared": None, "actual": None, "ratio": None,
+                                "status": "unknown"},
             "sources": {},
-            "checks": [_make_check(
-                "required_files", _side("export_dir", None),
-                _side("exists", 0), "fail",
-                f"导出目录不存在：{export_dir}")],
-            "summary": {"pass": 0, "fail": 1, "unknown": 0},
+            "alignment_checks": [blocked_check],
+            "mismatches": [],
+            "summary": {"pass": 0, "fail": 1, "unknown": 0, "blocked": 0,
+                        "truth_coverage_ratio": None},
         }
-        return report
 
     sources = _collect_sources(export_dir)
     eprj_path, eprj_error, doc = _load_eprj3(project)
+    coverage, _truth_path, truth_state, truth_detail = _truth_coverage(export_dir)
 
+    netlist_check, netlist_mismatch = _check_netlist_nets(export_dir, doc, eprj_error)
     checks: List[Dict[str, Any]] = [
         _check_eprj3_parse(project, eprj_path, eprj_error, doc),
-        _check_netlist_nets(export_dir, doc, eprj_error),
+        netlist_check,
         _make_check(
             "netlist_vs_gerber_nets",
             _side("netlist", None), _side("gerber", None), "unknown",
             "RS-274X 无网络语义：Gerber 只记录光圈 / 坐标 / 走线几何，不含网络名"
             "归属，不能由焊盘数推导网络数；网络对照须用网表或工程文件。"),
-        _check_pads_truth_vs_gerber(export_dir),
+        _check_pads_truth_vs_gerber(export_dir, coverage, truth_state, truth_detail),
         _check_bom_vs_placement(export_dir),
         _check_layers_vs_files(export_dir, doc),
     ]
@@ -479,18 +573,25 @@ def check(project: Path, export_dir: Path,
     checks.append(required_check)
     checks.append(_check_sha256_stability(export_dir))
 
+    mismatches: List[Dict[str, Any]] = []
+    if netlist_mismatch:
+        mismatches.append({
+            "id": "netlist_nets",
+            "left": netlist_check["left"],
+            "right": netlist_check["right"],
+            "reason": netlist_check["reason"],
+        })
+
+    status = _classify_status(required_ok, truth_state, coverage["status"],
+                               mismatches, checks)
+
     summary = {
         "pass": sum(1 for c in checks if c["status"] == "pass"),
         "fail": sum(1 for c in checks if c["status"] == "fail"),
         "unknown": sum(1 for c in checks if c["status"] == "unknown"),
+        "blocked": sum(1 for c in checks if c["status"] == "blocked"),
+        "truth_coverage_ratio": coverage["ratio"],
     }
-
-    if not required_ok:
-        status = "blocked"
-    elif any(c["status"] == "fail" for c in checks):
-        status = "mismatch"
-    else:
-        status = "aligned"
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -498,8 +599,10 @@ def check(project: Path, export_dir: Path,
         "project": project.name,
         "export_dir": export_dir.name,
         "status": status,
+        "truth_coverage": coverage,
         "sources": sources,
-        "checks": checks,
+        "alignment_checks": checks,
+        "mismatches": mismatches,
         "summary": summary,
     }
 
@@ -509,11 +612,16 @@ def check(project: Path, export_dir: Path,
 # --------------------------------------------------------------------------- #
 
 _REPORT_REQUIRED = ["schema_version", "generated_at", "project", "export_dir",
-                    "status", "sources", "checks", "summary"]
+                    "status", "truth_coverage", "sources",
+                    "alignment_checks", "mismatches", "summary"]
 _CHECK_REQUIRED = ["id", "left", "right", "status", "reason"]
+_MISMATCH_REQUIRED = ["id", "left", "right", "reason"]
 _SIDE_REQUIRED = ["name", "value"]
-_TOP_STATUS = {"aligned", "mismatch", "blocked"}
-_CHECK_STATUS = {"pass", "fail", "unknown"}
+_TRUTH_REQUIRED = ["declared", "actual", "ratio", "status"]
+_TOP_STATUS = {"aligned", "partial", "blocked", "blocked_by_truth", "mismatch"}
+_CHECK_STATUS = {"pass", "fail", "unknown", "blocked"}
+_TRUTH_STATUS = {"ok", "insufficient", "unknown"}
+_SUMMARY_KEYS = ("pass", "fail", "unknown", "blocked")
 
 
 def validate_report(report: Dict[str, Any]) -> List[str]:
@@ -528,37 +636,61 @@ def validate_report(report: Dict[str, Any]) -> List[str]:
         errors.append(f"schema_version 应为 {SCHEMA_VERSION}")
     if report["status"] not in _TOP_STATUS:
         errors.append(f"status 非法：{report['status']!r}")
+
+    coverage = report["truth_coverage"]
+    for key in _TRUTH_REQUIRED:
+        if key not in coverage:
+            errors.append(f"truth_coverage 缺字段 {key}")
+    if coverage.get("status") not in _TRUTH_STATUS:
+        errors.append(f"truth_coverage.status 非法：{coverage.get('status')!r}")
+
     summary = report["summary"]
-    for key in ("pass", "fail", "unknown"):
+    for key in _SUMMARY_KEYS:
         if not isinstance(summary.get(key), int):
             errors.append(f"summary.{key} 应为整数")
+    if "truth_coverage_ratio" not in summary:
+        errors.append("summary 缺 truth_coverage_ratio")
+
     if not isinstance(report["sources"], dict):
         errors.append("sources 应为对象")
     else:
         for rel, meta in report["sources"].items():
             if not isinstance(meta, dict) or "bytes" not in meta or "sha256" not in meta:
                 errors.append(f"sources[{rel}] 缺 bytes/sha256")
-    if not isinstance(report["checks"], list):
-        errors.append("checks 应为数组")
+
+    if not isinstance(report["alignment_checks"], list):
+        errors.append("alignment_checks 应为数组")
     else:
-        for idx, check in enumerate(report["checks"]):
+        for idx, check in enumerate(report["alignment_checks"]):
             for key in _CHECK_REQUIRED:
                 if key not in check:
-                    errors.append(f"checks[{idx}] 缺字段 {key}")
+                    errors.append(f"alignment_checks[{idx}] 缺字段 {key}")
             if check.get("status") not in _CHECK_STATUS:
-                errors.append(f"checks[{idx}].status 非法：{check.get('status')!r}")
+                errors.append(
+                    f"alignment_checks[{idx}].status 非法：{check.get('status')!r}")
             for side_key in ("left", "right"):
                 side = check.get(side_key) or {}
                 for key in _SIDE_REQUIRED:
                     if key not in side:
-                        errors.append(f"checks[{idx}].{side_key} 缺字段 {key}")
-    # summary 与 checks 一致性
-    counts = {"pass": 0, "fail": 0, "unknown": 0}
-    for c in report["checks"]:
+                        errors.append(
+                            f"alignment_checks[{idx}].{side_key} 缺字段 {key}")
+
+    if not isinstance(report["mismatches"], list):
+        errors.append("mismatches 应为数组")
+    else:
+        for idx, item in enumerate(report["mismatches"]):
+            for key in _MISMATCH_REQUIRED:
+                if key not in item:
+                    errors.append(f"mismatches[{idx}] 缺字段 {key}")
+
+    # summary 与 alignment_checks 一致性
+    counts = {key: 0 for key in _SUMMARY_KEYS}
+    for c in report["alignment_checks"]:
         counts[c["status"]] = counts.get(c["status"], 0) + 1
     for key in counts:
         if summary.get(key) != counts[key]:
-            errors.append(f"summary.{key}={summary.get(key)} 与 checks 计数 {counts[key]} 不一致")
+            errors.append(
+                f"summary.{key}={summary.get(key)} 与 checks 计数 {counts[key]} 不一致")
     return errors
 
 

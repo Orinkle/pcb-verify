@@ -133,3 +133,16 @@ powershell.exe -NoProfile -Command "Get-Command lceda-pro -ErrorAction SilentlyC
   `cache.model.*` / `cache.x64.*` / `updater` 缓存目录 → 客户端本体未安装或装在别处，
   真实导出分支 `blocked`（`exe-not-found`）。
 - 因此本仓库只交付 mock 信封证据；不安装客户端、不驱动 GUI，未伪造任何真实导出成功记录。
+
+## 2026-12-09 实测状态
+
+> 本节只追加当日实测结论；前文命令族 / 信封契约 / 已知坑的口径仍作参考，但其中版本相关假设以本节为准。
+
+- **状态：`blocked_pending_update`**（原记 `cli-not-found / requires-gui`）。
+  - WSL 侧：`python3 -m tools.jlc.cli probe` → `{"ok":false,"reason":"cli-not-found","cli":null,"available":false,"connected":false,"version":""}`，退出码 1；`command -v lceda-pro/lceda/easyeda-pro/easyeda` 均无命中。WSL 结果仅作环境记录，**不作为最终结论**。
+  - Windows native：完整路径 `D:\EDA\JLC-EDA\lceda-pro.exe` 实测 `--help` / `doctor` / `open --headless true` 均按 GUI 拉起、超时 kill，无六命令帮助、无 JSON 信封、无 `sessionId`；`--headless` 被忽略。最终判定以 Windows 原生 PowerShell 复测为准。
+- **GUI 版本与路径**：`D:\EDA\JLC-EDA\lceda-pro.exe`（223,314,544 B）；`version.txt` = `3.2.186.b52e3e87.3e236c, 08/21/2026`，Electron `41.2.1-jlc-sa-win-x64.2`；注册表 `InstallLocation=D:\JLC_EDA\` 为陈旧路径。本机属 V3.2 线，低于官方 CLI 门槛 V4.1.70。
+- **空桩证据**：`resources/app/cli.js` 仅 46 B（`"use strict";` + sourcemap 注释）；`app.js` 计数为 0 的关键字：`headless` / `sessionId` / `doctor` / `--version` / `--help` / `commander` / `yargs` / `listen(` / `createServer` / `WebSocket`。未检索到他人公开同版本空桩报告。
+- **对旧笔记「v4.1.70+ 命令行桥接」假设的修正**：2026-12-07 旧笔记写下该假设时**未在本机验证**；2026-12-09 官方文档检索确认：CLI / 本地桥接只随**桌面 Pro 客户端**提供，要求 **V4.1.70 及以上**，浏览器 / 在线版不支持 `session`/`bridge`（`SYS_FileSystem` 在浏览器直接 throw）；官方最新 V4.1.126（2026-12-04）。依据见 `docs/research/community-jlc-cli.md`（C1-01 / C1-03 / C1-04）。本机空桩与无 sessionId 与「版本低于门槛」一致，不归因于官方 CLI 损坏；Web 版不得进入适配成功路径，只能标注「人工设计 / 手动导出」。
+- **解除条件（三条缺一，仍 `blocked_pending_update`）**：① 本地版本 ≥ V4.1.70，`--help` 出现 `open / invoke / session / doctor / doc / format`；② `doctor` 返回 JSON 信封；③ `open --headless true` 返回 `sessionId`。
+- **更新 / 安装约束**：官方不支持自动更新，需手动下载；4.1.x 整包约 250–260 MB，预留 ~300 MB 流量、1–2 GB 磁盘；**不要自动安装**，等用户确认；优先装 `D:\toolbox`，不覆盖现有安装，更新前记录旧版本与路径以便回退。详细复测记录见 `docs/research/jlc-cli-probe.md`。
