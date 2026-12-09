@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Orinkle/pcb-verify/schemas/alignment-report.schema.json",
+  "title": "AlignmentReport",
+  "description": "嘉立创生态导出契约对齐报告：把工程 / 网表 / Gerber / 钻孔 / pad-truth / BOM / 贴装的计数逐项对齐。缺数据记 unknown，不猜测；不可推导的对照（如 Gerber 网络数）固定 unknown 并写明原因。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "project",
+    "export_dir",
+    "status",
+    "sources",
+    "checks",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "description": "契约版本。破坏性变更必须递增主版本号。"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "报告生成时间，ISO-8601 UTC。"
+    },
+    "project": {
+      "type": "string",
+      "description": "工程目录或 .eprj3 文件的 basename。"
+    },
+    "export_dir": {
+      "type": "string",
+      "description": "生产包导出目录的 basename。"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["aligned", "mismatch", "blocked"],
+      "description": "aligned：全部检查通过；mismatch：存在 fail 检查；blocked：必需文件缺失 / 导出目录不存在。"
+    },
+    "sources": {
+      "type": "object",
+      "description": "导出目录内每个常规文件的字节数与 sha256，键为相对路径。",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["bytes", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "left", "right", "status", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "eprj3_parse",
+              "netlist_nets",
+              "netlist_vs_gerber_nets",
+              "pads_truth_vs_gerber",
+              "bom_vs_placement",
+              "layers_vs_files",
+              "required_files",
+              "sha256_stability"
+            ],
+            "description": "固定检查标识。"
+          },
+          "left": {"$ref": "#/$defs/side"},
+          "right": {"$ref": "#/$defs/side"},
+          "status": {
+            "type": "string",
+            "enum": ["pass", "fail", "unknown"],
+            "description": "unknown：缺数据或不可推导，未做对照判定。"
+          },
+          "reason": {
+            "type": "string",
+            "description": "判定依据、口径提示与留痕；unknown 必须写明缺什么 / 为什么不可推导。"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["pass", "fail", "unknown"],
+      "additionalProperties": false,
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "unknown": {"type": "integer", "minimum": 0}
+      }
+    },
+    "schema_errors": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "可选：手写自检发现的字段校验错误；正常报告不含此字段。"
+    }
+  },
+  "$defs": {
+    "side": {
+      "type": "object",
+      "required": ["name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "该侧来源名称。"},
+        "value": {"type": ["integer", "null"], "description": "计数；不可用侧为 null。"}
+      }
+    }
+  }
+}

@@ -3,11 +3,17 @@
 在临时目录里伪造一个可执行的 ``lceda-pro`` 脚本，按环境变量
 ``MOCK_SCENARIO`` 回放统一 JSON 信封；不接触真实 CLI / 编辑器。
 
+注意：假 CLI 只模拟信封与文件落盘行为，**不等于真实 lceda-pro 客户端**；
+真实 CLI 缺位时的口径见 ``docs/research/cli-adapter-hardening-2026-12-09.md``。
+
 覆盖：
-- probe ok / cli-not-found / doctor ok=false；
+- probe ok / cli-not-found / doctor ok=false（``available`` 口径）；
 - open 成功但缺 sessionId；
-- invoke ``ok:true`` 但磁盘缺产物（必须判失败，不产出空包）；
+- invoke ``ok:true`` 但磁盘缺产物（缺 netlist / 缺其余文件，必须判失败）；
+- invoke ``value`` 与磁盘不符（字节数 / 焊盘数）→ 判失败；
 - invoke 失败 / 超时：进程被 kill，自己开的 session 仍被关闭；
+- close 失败不掩盖原始错误，只并入 stderr_tail；
+- 预置输出目录失败时留 ``.failed.json`` 标记，不产出空包；
 - coverage 719 / 8 口径；
 - inspect-eprj3 目录结构只读解析。
 """
@@ -45,6 +51,23 @@ def close_record(sid):
         with open(state, "a", encoding="utf-8") as f:
             f.write(sid + "\n")
 
+def write_pkg(d, netlist=True, truth=True, gerber=True):
+    if netlist:
+        with open(os.path.join(d, "netlist.net"), "w") as f:
+            f.write("NET\n")
+    if truth:
+        truth_doc = {"lengthUnit": "mil", "padCount": 1, "pads": [
+            {"num": "1", "net": "N1", "x": 0, "y": 0, "ref": "U1"}]}
+        with open(os.path.join(d, "pad-truth.json"), "w") as f:
+            f.write(json.dumps(truth_doc))
+    if gerber:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("Gerber_TopLayer.GTL", "G1")
+            zf.writestr("Drill_PTH_Through.DRL", "T1")
+        with open(os.path.join(d, "gerber.zip"), "wb") as f:
+            f.write(buf.getvalue())
+
 if args[0] == "doctor":
     if scenario == "doctor-fail":
         emit({"ok": False, "error": {"message": "bridge unavailable"}})
@@ -66,6 +89,9 @@ if args[0] == "open":
 if args[0] == "session":
     sid = args[args.index("--session") + 1]
     close_record(sid)
+    if scenario == "close-fail":
+        emit({"ok": False, "error": {"message": "close exploded"}})
+        sys.exit(1)
     emit({"ok": True, "value": {"closed": True}})
     sys.exit(0)
 
@@ -81,22 +107,25 @@ if args[0] == "invoke":
             f.write("NET\n")
         emit({"ok": True, "value": {"files": {"netlist.net": 12}}})
         sys.exit(0)
-    if scenario == "invoke-fail":
+    if scenario == "missing-netlist":
+        write_pkg(d, netlist=False)
+        emit({"ok": True, "value": {"files": {"pad-truth.json": 1}}})
+        sys.exit(0)
+    if scenario in ("invoke-fail", "close-fail"):
         emit({"ok": False, "error": {"message": "boom"}})
         sys.exit(0)
-    with open(os.path.join(d, "netlist.net"), "w") as f:
-        f.write("NET\n")
-    truth = {"lengthUnit": "mil", "padCount": 8, "pads": [
-        {"num": "1", "net": "N1", "x": 0, "y": 0, "ref": "U1"}]}
-    with open(os.path.join(d, "pad-truth.json"), "w") as f:
-        f.write(json.dumps(truth))
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("Gerber_TopLayer.GTL", "G1")
-        zf.writestr("Drill_PTH_Through.DRL", "T1")
-    with open(os.path.join(d, "gerber.zip"), "wb") as f:
-        f.write(buf.getvalue())
-    emit({"ok": True, "value": {"files": {"netlist.net": 4}}})
+    if scenario == "size-mismatch":
+        write_pkg(d)
+        emit({"ok": True, "value": {"files": {"netlist.net": 999,
+                                              "pad-truth.json": 1}}})
+        sys.exit(0)
+    if scenario == "pad-count-mismatch":
+        write_pkg(d)
+        emit({"ok": True, "value": {"files": {"pad-truth.json": 7}}})
+        sys.exit(0)
+    write_pkg(d)
+    emit({"ok": True, "value": {"files": {"netlist.net": 4,
+                                          "pad-truth.json": 1}}})
     sys.exit(0)
 '''
 
@@ -145,6 +174,7 @@ class JlcAdapterCase(unittest.TestCase):
         rc, out = self.run_cli("probe", "--cli", str(self.cli))
         self.assertEqual(rc, 0)
         self.assertTrue(out["ok"])
+        self.assertTrue(out["available"])
         self.assertEqual(out["version"], "4.1.70")
         self.assertTrue(out["connected"])
         self.assertEqual(out["cli"], "lceda-pro")  # 只留 basename
@@ -153,6 +183,7 @@ class JlcAdapterCase(unittest.TestCase):
         rc, out = self.run_cli("probe", "--cli", "/nonexistent/lceda-pro")
         self.assertNotEqual(rc, 0)
         self.assertFalse(out["ok"])
+        self.assertFalse(out["available"])
         self.assertEqual(out["reason"], "cli-not-found")
 
     def test_probe_doctor_fail(self) -> None:
@@ -160,6 +191,7 @@ class JlcAdapterCase(unittest.TestCase):
         rc, out = self.run_cli("probe", "--cli", str(self.cli))
         self.assertNotEqual(rc, 0)
         self.assertFalse(out["ok"])
+        self.assertFalse(out["available"])
         self.assertEqual(out["reason"], "doctor-ok-false")
 
     # ----------------------------- open ----------------------------- #
@@ -190,6 +222,20 @@ class JlcAdapterCase(unittest.TestCase):
         # 不产出空包：本次新建的输出目录应被清掉
         self.assertFalse(out_dir.exists())
 
+    def test_export_ok_but_missing_netlist_fails(self) -> None:
+        os.environ["MOCK_SCENARIO"] = "missing-netlist"
+        out_dir = Path(self.tmp) / "pkg-net"
+        rc, out = self.run_cli(
+            "export", "--project", self.tmp, "--out", str(out_dir),
+            "--cli", str(self.cli),
+        )
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["reason"], "missing-files")
+        self.assertIn("netlist.net", out["missing"])
+        self.assertEqual(self.closed_sessions(), ["sess-test-1"])
+        self.assertFalse(out_dir.exists())
+
     def test_export_invoke_fail_closes_session(self) -> None:
         os.environ["MOCK_SCENARIO"] = "invoke-fail"
         out_dir = Path(self.tmp) / "pkg2"
@@ -212,6 +258,69 @@ class JlcAdapterCase(unittest.TestCase):
         self.assertEqual(out["reason"], "invoke-timeout")
         self.assertIn("stderr_tail", out)
         # 超时 kill 后，finally 仍关闭了已打开的 session
+        self.assertEqual(self.closed_sessions(), ["sess-test-1"])
+
+    def test_export_value_size_mismatch_fails(self) -> None:
+        os.environ["MOCK_SCENARIO"] = "size-mismatch"
+        out_dir = Path(self.tmp) / "pkg-size"
+        rc, out = self.run_cli(
+            "export", "--project", self.tmp, "--out", str(out_dir),
+            "--cli", str(self.cli),
+        )
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["reason"], "value-mismatch")
+        self.assertTrue(any("netlist.net" in m for m in out["mismatches"]))
+        self.assertEqual(self.closed_sessions(), ["sess-test-1"])
+        self.assertFalse(out_dir.exists())
+
+    def test_export_pad_count_mismatch_fails(self) -> None:
+        os.environ["MOCK_SCENARIO"] = "pad-count-mismatch"
+        out_dir = Path(self.tmp) / "pkg-pads"
+        rc, out = self.run_cli(
+            "export", "--project", self.tmp, "--out", str(out_dir),
+            "--cli", str(self.cli),
+        )
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["reason"], "value-mismatch")
+        self.assertTrue(any("pad-truth.json" in m for m in out["mismatches"]))
+        self.assertEqual(self.closed_sessions(), ["sess-test-1"])
+        self.assertFalse(out_dir.exists())
+
+    def test_export_preexisting_dir_keeps_failed_marker(self) -> None:
+        os.environ["MOCK_SCENARIO"] = "invoke-fail"
+        out_dir = Path(self.tmp) / "pkg-pre"
+        out_dir.mkdir()
+        (out_dir / "stale.txt").write_text("stale\n", encoding="utf-8")
+        rc, out = self.run_cli(
+            "export", "--project", self.tmp, "--out", str(out_dir),
+            "--cli", str(self.cli),
+        )
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(out["ok"])
+        # 预置目录不被删；留下失败标记，不伪装成成功产物
+        self.assertTrue(out_dir.is_dir())
+        marker = out_dir / cli.FAILED_MARKER
+        self.assertTrue(marker.is_file())
+        marker_doc = json.loads(marker.read_text(encoding="utf-8"))
+        self.assertFalse(marker_doc["ok"])
+        self.assertEqual(marker_doc["reason"], "invoke-ok-false")
+        self.assertEqual(self.closed_sessions(), ["sess-test-1"])
+
+    def test_export_close_failure_does_not_mask_original_error(self) -> None:
+        os.environ["MOCK_SCENARIO"] = "close-fail"
+        out_dir = Path(self.tmp) / "pkg-close"
+        rc, out = self.run_cli(
+            "export", "--project", self.tmp, "--out", str(out_dir),
+            "--cli", str(self.cli),
+        )
+        self.assertNotEqual(rc, 0)
+        # 原始错误仍是 invoke 失败，不被 close 失败顶替
+        self.assertEqual(out["reason"], "invoke-ok-false")
+        self.assertFalse(out["session_close"]["closed"])
+        self.assertIn("[session-close]", out["stderr_tail"])
+        # close 仍被尝试调用一次
         self.assertEqual(self.closed_sessions(), ["sess-test-1"])
 
     def test_export_happy_path(self) -> None:

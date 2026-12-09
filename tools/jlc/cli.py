@@ -9,10 +9,14 @@
 
 子命令
 ------
-- ``probe``：探测 CLI 版本 / 可用性（只读，不起编辑器）。
-- ``open``：headless 打开工程，返回 ``sessionId``。
-- ``export``：open → invoke ``scripts/export.js`` → 解包 Gerber → 核对必需文件；
-  自己开的 session 在正常 / 异常路径下都关闭；缺件非 0，不产出空包。
+- ``probe``：探测 CLI 版本 / 可用性（只读，不起编辑器）。信封同时带
+  ``ok`` 与 ``available``：二进制找不到 / doctor 不可用都是 ``available:false``
+  且非 0 退出，绝不把「命令没找到」写成成功。
+- ``open``：headless 打开工程，返回 ``sessionId``；session 只回传给调用方，
+  不引入全局状态文件。
+- ``export``：open → invoke ``scripts/export.js`` → 解包 Gerber → 核对必需文件
+  → 复核 ``value`` 与磁盘一致；自己开的 session 在正常 / 异常路径下都关闭；
+  缺件 / 不符非 0，不产出空包（新建目录失败即清除；预置目录留 ``.failed.json`` 标记）。
 - ``close``：幂等关闭指定 session。
 - ``inspect-eprj3``：只读解析文件夹化工程结构，不写任何文件。
 - ``coverage``：对照 pad-truth 声明焊盘数与数组实际条数。
@@ -39,6 +43,7 @@ DEFAULT_EXPORT_JS = REPO_ROOT / "scripts" / "export.js"
 DEFAULT_TIMEOUT = 120          # 通用子命令默认超时（秒）
 EXPORT_TIMEOUT = 300          # 导出 invoke 超时（秒）
 STDERR_TAIL_LIMIT = 4096      # 错误信封保留的错误尾部字节上限
+FAILED_MARKER = ".failed.json"  # 预置输出目录失败时留下的标记文件名
 
 # 与 detect-lceda.sh 同口径：清掉会让 Electron 误当 Node 启动的环境变量。
 _STRIP_ENV = {
@@ -164,10 +169,17 @@ def _fail(reason: str, *, cli: Optional[str] = None,
 # CLI 探测
 # --------------------------------------------------------------------------- #
 
+def _executable(path: str) -> bool:
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
 def _resolve_cli(requested: str) -> Optional[str]:
-    """解析 CLI 路径；``auto`` 按环境 → PATH → 通用目录顺序找。"""
+    """解析 CLI 路径；``auto`` 按环境 → PATH → 通用目录顺序找。
+
+    候选名严格按 ``CLI_NAMES`` 顺序；显式路径既不存在又不可执行时判缺件。
+    """
     if requested and requested != "auto":
-        return requested if os.path.exists(requested) else None
+        return requested if _executable(requested) else None
 
     candidates: List[str] = []
     home = os.environ.get("LCEDA_PRO_HOME")
@@ -187,12 +199,13 @@ def _resolve_cli(requested: str) -> Optional[str]:
         "/opt/lceda-pro",
         "/opt/easyeda-pro",
     ):
+        base_p = Path(base)
         for name in CLI_NAMES:
-            candidates.append(str(base / name))
+            candidates.append(str(base_p / name))
 
     seen = set()
     for cand in candidates:
-        if cand and cand not in seen and os.path.exists(cand):
+        if cand and cand not in seen and _executable(cand):
             seen.add(cand)
             return cand
     return None
@@ -201,12 +214,14 @@ def _resolve_cli(requested: str) -> Optional[str]:
 def _probe(cli: str, timeout: int) -> Tuple[Dict[str, Any], int]:
     res = _run(cli, ["doctor"], timeout)
     if res.timed_out:
-        return _fail("timeout", cli=cli, stderr_tail=res.stderr or res.stdout)
+        return _fail("timeout", cli=cli, stderr_tail=res.stderr or res.stdout,
+                     extra={"available": False, "connected": False, "version": ""})
 
     env, perr = _parse_envelope(res.stdout)
     if env is None:
         return _fail("envelope-parse-error", cli=cli,
-                     stderr_tail=res.stderr or res.stdout or perr)
+                     stderr_tail=res.stderr or res.stdout or perr,
+                     extra={"available": False, "connected": False, "version": ""})
 
     ok = bool(env.get("ok"))
     value = env.get("value") or {}
@@ -217,10 +232,19 @@ def _probe(cli: str, timeout: int) -> Tuple[Dict[str, Any], int]:
     if not ok:
         return _fail("doctor-ok-false", cli=cli,
                      stderr_tail=res.stderr or res.stdout,
-                     extra={"version": version, "connected": conn}, code=3)
+                     extra={"available": False, "version": version,
+                            "connected": conn}, code=3)
+
+    # 信封声称成功但进程退出码非 0：保守判不可用，不把告警当成健康。
+    if res.rc != 0:
+        return _fail("doctor-nonzero", cli=cli,
+                     stderr_tail=res.stderr or res.stdout,
+                     extra={"available": False, "version": version,
+                            "connected": conn}, code=4)
 
     return {
         "ok": True,
+        "available": True,
         "cli": _base(cli),
         "version": version,
         "connected": conn,
@@ -236,7 +260,8 @@ def cmd_probe(args: argparse.Namespace) -> int:
     cli = _resolve_cli(args.cli)
     if not cli:
         payload, code = _fail("cli-not-found",
-                              extra={"connected": False, "version": ""})
+                              extra={"available": False, "connected": False,
+                                     "version": ""})
         _emit(payload, args.json_out)
         return code
     payload, code = _probe(cli, args.timeout)
@@ -260,7 +285,7 @@ def _open_session(cli: str, project: str, timeout: int
         return None, res, payload, code
 
     sid = (env.get("value") or {}).get("sessionId")
-    if not sid:
+    if not isinstance(sid, str) or not sid:
         payload, code = _fail("open-missing-session-id", cli=cli,
                               stderr_tail=res.stdout)
         return None, res, payload, code
@@ -270,7 +295,7 @@ def _open_session(cli: str, project: str, timeout: int
 def cmd_open(args: argparse.Namespace) -> int:
     cli = _resolve_cli(args.cli)
     if not cli:
-        payload, code = _fail("cli-not-found")
+        payload, code = _fail("cli-not-found", extra={"available": False})
         _emit(payload, args.json_out)
         return code
 
@@ -290,16 +315,23 @@ def cmd_open(args: argparse.Namespace) -> int:
 
 
 def _close_session(cli: str, sid: str, timeout: int) -> Dict[str, Any]:
-    """幂等关闭 session；已关闭 / 不存在都视为成功清理。"""
+    """幂等关闭 session；已关闭 / 不存在都视为成功清理。
+
+    返回 ``closed`` 表示是否确认关闭；关闭自身失败只记录，不向调用方抛。
+    """
     res = _run(cli, ["session", "close", "--session", sid, "--destroy"], timeout)
     env, _ = _parse_envelope(res.stdout)
     closed = (not res.timed_out) and (env is None or bool(env.get("ok", True)))
-    return {
-        "ok": True,
+    info: Dict[str, Any] = {
+        "ok": closed,
         "sessionId": sid,
         "closed": closed,
         "timed_out": res.timed_out,
     }
+    tail = (res.stderr or res.stdout).strip()
+    if tail:
+        info["stderr_tail"] = _tail(tail)
+    return info
 
 
 def cmd_close(args: argparse.Namespace) -> int:
@@ -313,10 +345,53 @@ def cmd_close(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_value_disk(out_dir: Path, declared_files: Dict[str, Any]
+                      ) -> List[str]:
+    """复核 invoke 信封 ``value.files`` 与磁盘落盘一致。
+
+    - 声明了但磁盘缺失 → 记不符；
+    - ``pad-truth.json``：对比 ``value.files`` 焊盘数、文件内 ``padCount`` 与
+      解析出的 ``pads`` 条数；
+    - 其余文件：对比声明字节数与磁盘实际大小。
+    返回不符项列表；空列表表示一致。
+    """
+    mismatches: List[str] = []
+    if not isinstance(declared_files, dict):
+        return ["value.files: 不是对象"]
+
+    for rel, declared in declared_files.items():
+        path = out_dir / rel
+        if not path.is_file():
+            mismatches.append(f"{rel}: 信封声明但磁盘缺失")
+            continue
+        if rel == "pad-truth.json":
+            try:
+                truth = json.loads(path.read_text(encoding="utf-8"))
+            except Exception as exc:
+                mismatches.append(f"pad-truth.json: 解析失败 {type(exc).__name__}")
+                continue
+            pads = truth.get("pads") or []
+            actual = len(pads)
+            declared_count = truth.get("padCount")
+            if isinstance(declared_count, int) and declared_count != actual:
+                mismatches.append(
+                    f"pad-truth.json: padCount={declared_count} 与 pads={actual} 不符")
+            if isinstance(declared, int) and declared != actual:
+                mismatches.append(
+                    f"pad-truth.json: 信封焊盘数={declared} 与磁盘={actual} 不符")
+        else:
+            size = path.stat().st_size
+            if (isinstance(declared, (int, float)) and declared > 0
+                    and size != declared):
+                mismatches.append(
+                    f"{rel}: 信封大小={declared} 与磁盘={size} 不符")
+    return mismatches
+
+
 def cmd_export(args: argparse.Namespace) -> int:
     cli = _resolve_cli(args.cli)
     if not cli:
-        payload, code = _fail("cli-not-found")
+        payload, code = _fail("cli-not-found", extra={"available": False})
         _emit(payload, args.json_out)
         return code
 
@@ -329,6 +404,8 @@ def cmd_export(args: argparse.Namespace) -> int:
     payload: Dict[str, Any] = {"ok": False}
     code = 1
     open_duration = 0.0
+    failure_reason: Optional[str] = None
+    missing: List[str] = []
 
     try:
         # 1) headless 打开工程
@@ -336,6 +413,7 @@ def cmd_export(args: argparse.Namespace) -> int:
             cli, args.project, args.timeout)
         if err_payload is not None:
             payload, code = err_payload, oc
+            failure_reason = str(payload.get("reason") or "open-failed")
             return code
         session_id = sid
         open_duration = open_res.duration
@@ -353,16 +431,17 @@ def cmd_export(args: argparse.Namespace) -> int:
         if res2.timed_out:
             payload, code = _fail("invoke-timeout", cli=cli,
                                   stderr_tail=res2.stderr or res2.stdout)
+            failure_reason = "invoke-timeout"
             return code
 
         env2, perr = _parse_envelope(res2.stdout)
         if env2 is None or not env2.get("ok"):
             payload, code = _fail("invoke-ok-false", cli=cli,
                                   stderr_tail=res2.stderr or res2.stdout or perr)
+            failure_reason = "invoke-ok-false"
             return code
 
         # 3) 解包 Gerber zip（存在才解包；缺失记入缺件清单继续复核）
-        missing: List[str] = []
         gerber_zip = out_dir / "gerber.zip"
         if not gerber_zip.is_file():
             missing.append("gerber.zip")
@@ -375,6 +454,7 @@ def cmd_export(args: argparse.Namespace) -> int:
             except Exception as exc:  # 损坏的 zip 也算缺件失败
                 payload, code = _fail("gerber-unpack-error", cli=cli,
                                       stderr_tail=f"{type(exc).__name__}: {exc}")
+                failure_reason = "gerber-unpack-error"
                 return code
 
         # 4) 必需文件存在性 / 非空复核
@@ -384,11 +464,18 @@ def cmd_export(args: argparse.Namespace) -> int:
             or (out_dir / rel).stat().st_size == 0
         ]
         if missing:
-            # 不产出空包：本次新建的输出目录整体清掉；预置目录只上报缺件。
-            if not pre_existed:
-                shutil.rmtree(out_dir, ignore_errors=True)
             payload, code = _fail("missing-files", cli=cli,
                                   extra={"missing": missing})
+            failure_reason = "missing-files"
+            return code
+
+        # 5) value ↔ 磁盘一致性复核：信封成功不等于产物可信
+        mismatches = _check_value_disk(
+            out_dir, (env2.get("value") or {}).get("files") or {})
+        if mismatches:
+            payload, code = _fail("value-mismatch", cli=cli,
+                                  extra={"mismatches": mismatches})
+            failure_reason = "value-mismatch"
             return code
 
         files = sorted(
@@ -405,10 +492,33 @@ def cmd_export(args: argparse.Namespace) -> int:
         code = 0
         return code
     finally:
-        # 异常路径也必须关闭自己开的 session；统一在出口打一行 JSON。
+        # 异常路径也必须关闭自己开的 session；关闭结果统一记入信封。
         if session_id:
             close_info = _close_session(cli, session_id, args.timeout)
+        # close 失败不掩盖原始错误：只把 close 的尾部错误并入 stderr_tail。
+        if close_info is not None and not close_info.get("closed"):
+            close_tail = close_info.get("stderr_tail") or ""
+            if close_tail:
+                merged = (str(payload.get("stderr_tail") or "")
+                          + "\n[session-close] " + close_tail).strip()
+                payload["stderr_tail"] = _tail(merged)
         payload["session_close"] = close_info
+
+        # 不产出空包：本次新建的失败目录整体清掉；预置目录留 .failed 标记，
+        # 不写出看似成功的 review / 产物。
+        if code != 0:
+            if not pre_existed:
+                shutil.rmtree(out_dir, ignore_errors=True)
+            elif out_dir.is_dir():
+                marker = {
+                    "ok": False,
+                    "reason": failure_reason,
+                    "missing": missing,
+                    "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                }
+                (out_dir / FAILED_MARKER).write_text(
+                    json.dumps(marker, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
         _emit(payload, args.json_out)
 
 
