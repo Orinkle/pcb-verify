@@ -714,7 +714,8 @@ _LAYER_FILE_HINTS: Dict[str, Tuple[Tuple[str, ...], str]] = {
     "TOP_SOLDER_MASK": (("topsoldermask", ".gts"), "顶层阻焊"),
     "BOT_SOLDER_MASK": (("bottomsoldermask", ".gbs"), "底层阻焊"),
     "OUTLINE": (("boardoutline", ".gko"), "板框"),
-    "DOCUMENT": (("document", ".gdd", ".gdl"), "文档/钻孔图"),
+    "DOCUMENT": (("document", ".gdl"), "文档层"),
+    "DRILL_DRAWING": (("drilldrawing", ".gdd"), "钻孔图"),
 }
 _COPPER_LAYER_TYPES = {"TOP", "BOTTOM"}
 
@@ -804,7 +805,8 @@ def _check_layers_vs_files(export_dir: Path, eprj_path: Optional[Path],
         ltype = _classify_gerber_by_name(name)
         if ltype is None:
             unknown_files.append(name)
-        actual.append({"file": name, "layer_type": ltype or "UNKNOWN"})
+        actual.append({"file": name, "layer_type": ltype or "UNKNOWN",
+                       "layer_name": declared.get(ltype) or ""})
 
     missing_declared: List[str] = []
     missing_aux: List[str] = []
@@ -835,7 +837,9 @@ def _check_layers_vs_files(export_dir: Path, eprj_path: Optional[Path],
         fail_parts.append("工程声明的铜层缺导出文件：" + ", ".join(missing_declared))
 
     mapping = "; ".join(
-        f"{a['file']}→{a['layer_type']}" for a in actual)
+        f"{a['file']}→{a['layer_type']}"
+        + (f"（{a['layer_name']}）" if a["layer_name"] else "")
+        for a in actual)
     parts = [f"工程层表 {len(declared)} 类，Gerber 文件 {len(actual)} 个。"]
     if mapping:
         parts.append("映射：" + mapping + "。")

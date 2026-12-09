@@ -351,7 +351,39 @@ class TestAlignment(unittest.TestCase):
         self.assertEqual(c("Gerber_BottomLayer.GBL"), "BOTTOM")
         self.assertEqual(c("Gerber_InnerLayer1.G1"), "INNER")
         self.assertEqual(c("Gerber_TopSilkscreenLayer.GTO"), "TOP_SILK")
+        self.assertEqual(c("Gerber_BottomSilkscreenLayer.GBO"), "BOT_SILK")
+        self.assertEqual(c("Gerber_TopPasteMaskLayer.GTP"), "TOP_PASTE_MASK")
+        self.assertEqual(c("Gerber_BottomPasteMaskLayer.GBP"), "BOT_PASTE_MASK")
+        self.assertEqual(c("Gerber_TopSolderMaskLayer.GTS"), "TOP_SOLDER_MASK")
+        self.assertEqual(c("Gerber_BottomSolderMaskLayer.GBS"), "BOT_SOLDER_MASK")
+        self.assertEqual(c("Gerber_BoardOutlineLayer.GKO"), "OUTLINE")
+        self.assertEqual(c("Gerber_DocumentLayer.GDL"), "DOCUMENT")
+        self.assertEqual(c("Gerber_DrillDrawingLayer.GDD"), "DRILL_DRAWING")
         self.assertIsNone(c("Gerber_CustomLayer.GXX"))
+
+    def test_layers_real_kicad_auxiliary_layers(self) -> None:
+        """第二组真实配对：GBP/GDL/GDD 逐文件映射到工程层表条目，不留 unknown。"""
+        project = REPO_ROOT / "fixtures" / "real" / "kicad" / "kicad-project.eprj3"
+        export = REPO_ROOT / "fixtures" / "real" / "kicad" / "out"
+        check, is_mismatch = alignment._check_layers_vs_files(
+            export, project, None)
+        self.assertEqual(check["status"], "pass")
+        self.assertFalse(is_mismatch)
+        reason = check["reason"]
+        self.assertIn("Gerber_TopLayer.GTL→TOP", reason)
+        self.assertIn("Gerber_BottomLayer.GBL→BOTTOM", reason)
+        self.assertIn("Gerber_TopSolderMaskLayer.GTS→TOP_SOLDER_MASK", reason)
+        self.assertIn("Gerber_BottomSolderMaskLayer.GBS→BOT_SOLDER_MASK", reason)
+        self.assertIn("Gerber_TopSilkscreenLayer.GTO→TOP_SILK", reason)
+        self.assertIn("Gerber_BottomSilkscreenLayer.GBO→BOT_SILK", reason)
+        self.assertIn("Gerber_TopPasteMaskLayer.GTP→TOP_PASTE_MASK", reason)
+        self.assertIn("Gerber_BottomPasteMaskLayer.GBP→BOT_PASTE_MASK", reason)
+        self.assertIn("Gerber_BoardOutlineLayer.GKO→OUTLINE", reason)
+        self.assertIn("Gerber_DocumentLayer.GDL→DOCUMENT", reason)
+        self.assertIn("Gerber_DrillDrawingLayer.GDD→DRILL_DRAWING", reason)
+        # 映射留痕带工程层表层名（确定性对照，不靠文件名臆断身份）。
+        self.assertIn("Bottom Paste Mask Layer", reason)
+        self.assertIn("Document Layer", reason)
 
 
 if __name__ == "__main__":
