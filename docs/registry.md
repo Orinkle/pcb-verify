@@ -103,9 +103,26 @@
 
 > 历史快照：207（D02 基线）、247（`917b310` L1 封存）、273（`c6d676a` CLI 硬化文档）、24→26（`tools/jlc/tests` 本次新增 9 个对齐用例后的复核）。引用旧数字时须注明时点，不得作为当前计数。
 
-### 收口清理（2026-12-09 12:20）
+### 收口清理（2026-12-09 12:35，最终）
 
-- 活跃 subagent：**S4（`s_000xG5Ji8Io`）唯一保留**（用户指定）。
-- S0 / S5（重派）/ S6 均为 `done` 且产物已入库；对本三者调用终止时返回 `already_done`（无运行中任务可拆），处于 idle-resumable 空闲态，不再占用执行。
-- S5 首批草稿（`s_000xGsukvVX`）在 11:01 被叫停，未入库文件未采用，由重派包 `s_000xrHrrJyX` 取代。
-- 产物一律未删：`runs/2026-12-09/D03-{e2e,cli,align}`、`docs/diagrams/`、`docs/research/d03-qa-audit.md` 均在库内。
+- **结果：活跃 subagent = 0**，只保留 organizer 本体；产物一个未删，均在库内。
+- 终止调用全部返回 `no_task` / `already_done`（任务早已结束、无运行中 task 可拆），即已无执行占用；下表按编号记录 agent_id / 状态 / 产物 / 终止原因。
+
+| 编号 | agent_id | 终止时状态 | 产物（均在库） | 终止原因 |
+|---|---|---|---|---|
+| S1-legacy | `s_000x3Bnpxvf` | done（WIP 封存） | `design_review/checks.py`、`test_design_review_dfm.py`、`dfm01-via-vs-pth-2026-12-09.md`（`917b310`） | L1 转 backlog，不再推进 |
+| S2-legacy | `s_000x3BnpPr0` | done | `checks_power_clock.py`、`runs/2026-12-09/D03-power`（`917b310`） | 同上 |
+| S3-legacy | `s_000x3Bn3eqo` | done | `checks_prot_thermal_test.py`、`runs/2026-12-09/D03-prot`（`917b310`） | 同上 |
+| S4-legacy | `s_000x3BneRZx` | done | `calibration/`（`917b310`） | 同上 |
+| S0 | `s_000xedX5biF` | done | `jlc-cli-probe.md`（`ea6e7cc` 改 `cli_available`） | 收口完成，清空 |
+| S1 | `s_000xedXgsQO` | done | `tools/jlc/eprj3.py`、`test_jlc_eprj3.py`（`c6d676a`） | 收口完成，清空 |
+| S2 | `s_000xedXteep` | done | `tools/jlc/cli.py`、`test_jlc.py`（`c6d676a`） | 收口完成，清空 |
+| S3 | `s_000xedX71Ok` | done | `tools/jlc/alignment.py`、`schemas/alignment-report.schema.json`（`f12bfcb`） | 收口完成，清空 |
+| S4 | `s_000xG5Ji8Io` | done | `ecosystem-alignment-2026-12-09.md`（132 行，`ea6e7cc`） | 收口完成，清空 |
+| C1 | `s_000xG5Jglgb` | done | `community-jlc-cli.md`（`f12bfcb`，`f114cf7` 加状态注） | 线索收口，清空 |
+| C2 | `s_000xG5Jt0oj` | done | `community-dfm-cases.md`（`ffe18db`） | 线索收口，清空 |
+| S5-旧 | `s_000xGsukvVX` | cancelled（11:01） | 草稿未入库，作废 | 提前画会画未验证内容 |
+| S5 | `s_000xrHrrJyX` | done | `docs/diagrams/pcb-verify-architecture.{html,png}`（`9df7229`） | 交付完成，清空 |
+| S6 | `s_000xGsuZqTB` | done | `d03-qa-audit.md`（`bdd2096` + 二轮复核） | 审计完成，清空 |
+
+- **环境收尾**：`lceda-pro` 无残留进程；`lceda-pro session list` → `{"ok":true,"value":[]}`，无 headless 会话需 close；下载与安装任务已结束，无后台任务挂起。
