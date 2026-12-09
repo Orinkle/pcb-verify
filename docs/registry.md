@@ -102,3 +102,10 @@
 | `python3 eval/run_all.py` | **PASS 5/5** |
 
 > 历史快照：207（D02 基线）、247（`917b310` L1 封存）、273（`c6d676a` CLI 硬化文档）、24→26（`tools/jlc/tests` 本次新增 9 个对齐用例后的复核）。引用旧数字时须注明时点，不得作为当前计数。
+
+### 收口清理（2026-12-09 12:1x）
+
+- 活跃 subagent：**S4（`s_000xG5Ji8Io`）唯一保留**（用户指定）。
+- S0 / S5（重派）/ S6 均为 `done` 且产物已入库；对本三者调用终止时返回 `already_done`（无运行中任务可拆），处于 idle-resumable 空闲态，不再占用执行。
+- S5 首批草稿（`s_000xGsukvVX`）在 11:01 被叫停，未入库文件未采用，由重派包 `s_000xrHrrJyX` 取代。
+- 产物一律未删：`runs/2026-12-09/D03-{e2e,cli,align}`、`docs/diagrams/`、`docs/research/d03-qa-audit.md` 均在库内。
