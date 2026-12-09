@@ -126,3 +126,25 @@
 | S6 | `s_000xGsuZqTB` | done | `d03-qa-audit.md`（`bdd2096` + 二轮复核） | 审计完成，清空 |
 
 - **环境收尾**：`lceda-pro` 无残留进程；`lceda-pro session list` → `{"ok":true,"value":[]}`，无 headless 会话需 close；下载与安装任务已结束，无后台任务挂起。
+
+## 2026-12-09 第二轮：六步 runner 与 3 个验收 case
+
+> 接续开发轮次，产物在本地，**未 push**。远端 `origin/main` 仍为 `8a42b0e`（2026-12-04），本地领先 99 个提交。
+
+| 提交 | 内容 |
+|---|---|
+| `c65d248` | `feat(cli)`：`cli/pipeline.py` 六步 runner、`cli/explain.py` 解释层、`cli/pcb_verify.py` 加 `run` 子命令并修 `verify/run` 抓不到 `--package` 的既有 bug、`tests/test_pipeline.py` 19 例 |
+| `fe3f13e` | `feat(cases)`：`cases/{baseline,M3_missing_via,294_blocked_by_truth}.yaml`、`cases/README.md`、`scripts/run-pipeline.sh`、`scripts/run-cases.sh` |
+| `0c60bee` | `docs`：README 状态与「六步流水线」节、`docs/research/pipeline-runner-2026-12-09.md`、`docs/devlog/2026-12-09-main.md` |
+
+- **基线复核**：`tests` 275 OK（256 + 19）、`tools/jlc/tests` 26 OK、`eval/run_all.py` 5/5。
+- **case 实测**：设 `PCB_VERIFY_OFFICIAL` → `PASS 3 FAIL 0 SKIP 0`（`equivalent` / `defect` + `MISSING_VIA` / `blocked_by_truth`）；不设 → `PASS 2 FAIL 0 SKIP 1`。
+- **真实导出证据**：客户端 4.1.126、`runs/2026-12-09/D03-cli/blink` 18 个产物、session 正常关闭；真实包原样过 L0 判 `equivalent`、findings 0。
+- **未验证项**：`--explain model` 仅过 MockProvider，未接真实 DeepSeek；runner 只跑 round 1；变异体未在真实导出包上验证；294 未用 CLI 重导 pad-truth。
+- **README 口径收口**：开头「多智能体 / 100% 等价 / 无条件阻塞」已改为「可判定子集 + 真值覆盖 + enforce 才阻断」，与 `policy.verify.mode: observe` 对齐。
+
+### 本轮编排（进行中）
+
+- 编排器 `o_000xgHmROjt`（「补齐核验证据链」），4 个 worktree 分包：`wt-p0-mut`（M3 移植真实导出包）、`wt-align`（alignment 三个 unknown）、`wt-loop`（round 2/3 + `--diff-only`）、`wt-294`（294 解析与性能基线）。
+- 已下发约束：每包 40 轮内须交出可验收工件；L0 不参与投票；不加 confidence 字段；不新建 `reviewers/`、`aggregate`；不碰 README / registry / devlog / demo。
+- 进度以提交与测试结果为准，不以编排器日志中的百分比为准。
