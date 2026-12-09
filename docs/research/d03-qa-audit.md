@@ -57,3 +57,41 @@
 未发现代码 / 对齐报告 / schema 的硬错误：主树 256 OK、`tools/jlc` 26 OK、eval 5/5；两份报告通过 `validate_report`；294 正确改判 `blocked_by_truth`，缺真值未误记 fail。现存问题均为文档状态标签与历史计数的滞后（§3）。
 
 **可进入架构图阶段**，前提：收口前回写 registry S0 与社区卡的陈旧状态标签，并在文档中注明 247/273/207 为历史时点快照。本轮审计未新增/修改除本文件外的任何仓库内容。
+
+## 复核（第二轮）
+
+- 复核时间：2026-12-09（接第一轮回写后）；HEAD `f114cf7`，`git status --short` 干净。
+- 范围：仅核对反馈回写与残留自相矛盾；未改代码/测试/其他文档。
+
+### A. 回写项核对
+
+| 反馈项 | 状态 | 证据 |
+|---|---|---|
+| registry S0 → cli_available | PASS | `registry.md:83` 结论已更新为 `cli_available`（4.1.126 实测）；行内 `blocked_pending_update` 仅出现在「由…更新为…」说明中，非现行结论。 |
+| registry S4 verified_export / 132 行 / 唯一保留 | PASS | `registry.md:87`：`verified_export`、132 行、`ea6e7cc`，标注用户指定唯一保留。 |
+| registry S5 等待 S4+S6 后重启 | PASS | `registry.md:90`：cancelled（11:01 暂停，待 S4+S6 完成后重启）。 |
+| registry S6 → done | PASS | `registry.md:91`：done，产物 `d03-qa-audit.md`（59 行，`bdd2096`）。 |
+| registry 现行计数口径 256/26/5 + 历史快照注 | PASS | `registry.md:95–103`：256 OK / 26 OK / 5/5；注记 207/247/273 为历史时点。 |
+| community-jlc-cli 状态注 | PASS | `community-jlc-cli.md:3` 追加状态注，声明 3.2.186/blocked 段落为历史快照。 |
+| dfm01 / hardening 历史计数注 | PASS | `dfm01…md:174`、`cli-adapter-hardening…md:100` 均附历史计数注（现 256/26/5）。 |
+| ecosystem HEAD 9cd4993 → ea6e7cc | PASS | `ecosystem-alignment…md:3` 记 HEAD `ea6e7cc`（提交前）。 |
+| 新增提交 | PASS | `git log` 含 `9cd4993`、`ea6e7cc`、`bdd2096`、`f114cf7`。 |
+
+### B. 残留问题（第二轮仍存，只报告）
+
+| 位置 | 事实 | 判断 |
+|---|---|---|
+| `docs/research/jlc-cli.md:141,147` | 「2026-12-09 实测状态」仍写 `状态：blocked_pending_update`、本机 3.2.186；未见历史快照注。 | WARN：与现行 `cli_available`/4.1.126 不一致；建议加注或回写。 |
+| `docs/research/jlc-cli-retest-runbook.md:56–60` | §5「当前状态」仍记 3.2.186 / `blocked_pending_update`，未标历史；§1、§33 的门槛条件句为规则口径，保留无误。 | WARN：同 `jlc-cli.md`，属升级前快照未加注。 |
+| `registry.md:65`、`design-review-baseline-2026-12-09.md:12,29`、`design-review-runs-2026-12-07.md:216` | 仍记 207 tests（D02 / 晨间基线快照）。 | 可接受为历史基线；上述文件内未附现行计数注，建议同 dfm01/hardening 补时点注。 |
+
+### C. 复核实跑
+
+- `discover -s tests`：rc=0，**Ran 256 tests / OK**。
+- `discover -s tools/jlc/tests -t .`：rc=0，**Ran 26 tests / OK**。
+- `eval/run_all.py`：rc=0，**PASS 5/5**。
+- `ecosystem-alignment…md` 132 行（≤140）；294 仍 `blocked_by_truth`、ratio `0.011127`；计数 256/26/5 一致。
+
+### D. 第二轮结论
+
+回写项基本到位，未引入新的代码/报告/schema 矛盾；残留仅为 `jlc-cli.md`、retest-runbook §5 两处升级前快照未加注，以及若干 207 历史基线未补时点注。核心链路状态与计数可继续支撑进入架构图阶段。

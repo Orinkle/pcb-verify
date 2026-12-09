@@ -138,6 +138,9 @@ powershell.exe -NoProfile -Command "Get-Command lceda-pro -ErrorAction SilentlyC
 
 > 本节只追加当日实测结论；前文命令族 / 信封契约 / 已知坑的口径仍作参考，但其中版本相关假设以本节为准。
 
+>
+> **状态更新（2026-12-09 11:14 追加）**：本节以下为**升级前快照**（3.2.186 / `blocked_pending_update`）。本机已静默升级到 **4.1.126.e878aa07**，实测 `--help`（含 open/stop/doctor/session/invoke/functions/doc/format）、`doctor`（`{"ok":true}`）、`open --headless true`（回 sessionId）、`session close --destroy`（closed）全部通过，真实 `invoke` 导出 18 个文件；当前状态为 `cli_available` / `verified_export`，见 `jlc-cli-probe.md` §3.3、`ecosystem-alignment-2026-12-09.md` §1。本节解除条件三条已全部满足。
+
 - **状态：`blocked_pending_update`**（原记 `cli-not-found / requires-gui`）。
   - WSL 侧：`python3 -m tools.jlc.cli probe` → `{"ok":false,"reason":"cli-not-found","cli":null,"available":false,"connected":false,"version":""}`，退出码 1；`command -v lceda-pro/lceda/easyeda-pro/easyeda` 均无命中。WSL 结果仅作环境记录，**不作为最终结论**。
   - Windows native：完整路径 `D:\EDA\JLC-EDA\lceda-pro.exe` 实测 `--help` / `doctor` / `open --headless true` 均按 GUI 拉起、超时 kill，无六命令帮助、无 JSON 信封、无 `sessionId`；`--headless` 被忽略。最终判定以 Windows 原生 PowerShell 复测为准。

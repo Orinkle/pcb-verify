@@ -267,3 +267,5 @@ python3 -m design_review \
   --profile profiles/jlc-2026-11.json \
   --out runs/2026-12-07/D02-smoke/ucamco-coldfire
 ```
+
+> **历史计数注（2026-12-09 11:40 追加）**：文中 207 / 380 / 80 等为 2026-12-07 跑板快照；当前总测试 256（`discover -s tests`）、`tools/jlc` 26、eval 5/5。

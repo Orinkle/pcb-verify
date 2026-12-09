@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PCB 校验系统 · 当前真实状态架构图</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#5a6068; --hair:#d9dde2;
+    --verified:#1f5c46; --partial:#b7791f; --mock:#7d838c;
+    --blocked:#963838; --backlog:#82888f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#ffffff;color:var(--ink);}
+  body{
+    width:1600px;height:auto;overflow:hidden;
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{padding:24px 30px;display:flex;flex-direction:column;height:auto;}
+
+  /* ---------- header ---------- */
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:1px solid var(--ink);padding-bottom:15px;}
+  h1{font-size:30px;margin:0 0 8px;font-weight:700;letter-spacing:-.01em;}
+  .sub{font-size:13px;color:var(--muted);margin:0;max-width:640px;white-space:nowrap;overflow:hidden;}
+  .legend{display:flex;flex-wrap:nowrap;gap:12px 16px;font-size:11.5px;color:var(--muted);max-width:800px;justify-content:flex-end;padding-top:4px;}
+  .legend .item{display:flex;align-items:center;gap:7px;}
+  .swatch{width:17px;height:12px;background:#fff;border-radius:2px;border:1.5px solid;}
+  .swatch.verified{border-color:var(--verified);border-style:solid;}
+  .swatch.partial{border-color:var(--partial);border-style:solid;}
+  .swatch.mock{border-color:var(--mock);border-style:dashed;}
+  .swatch.blocked{border-color:var(--blocked);border-style:solid;}
+  .swatch.backlog{border-color:var(--backlog);border-style:solid;}
+
+  /* ---------- lanes ---------- */
+  main{flex:0 1 auto;display:grid;grid-template-columns:1fr 26px 1fr 26px 1fr 26px 1fr;gap:0;margin-top:18px;min-height:0;}
+  .lane{display:flex;flex-direction:column;gap:18px;justify-content:flex-start;min-width:0;}
+  .lane-head{border-bottom:1px solid var(--hair);padding-bottom:8px;}
+  .lane-head .lname{font-size:15.5px;font-weight:700;}
+  .lane-head .len{font-size:10.5px;color:var(--muted);margin-left:8px;letter-spacing:.06em;}
+  .arrow{align-self:center;justify-self:center;color:var(--muted);font-size:19px;line-height:1;}
+
+  /* ---------- cards ---------- */
+  .card{border:1.5px solid;border-radius:6px;padding:11px 13px 10px;background:#fff;display:flex;flex-direction:column;gap:6px;flex:0 1 auto;height:auto;align-self:stretch;}
+  .card .title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .card .name{font-size:13.5px;font-weight:700;}
+  .badge{font-size:10px;line-height:1;border:1px solid currentColor;border-radius:10px;padding:3px 8px;white-space:nowrap;}
+  .desc{font-size:11.5px;color:#333;line-height:1.5;overflow-wrap:break-word;word-break:break-word;}
+  .ev{font-size:10px;color:var(--muted);line-height:1.5;overflow-wrap:break-word;word-break:break-word;font-family:ui-monospace,"Cascadia Mono","Segoe UI",monospace;}
+
+  .c-verified{border-color:var(--verified);}
+  .c-verified .badge{color:var(--verified);}
+  .c-partial-badge .badge.b-partial{color:var(--partial);}
+  .c-mock{border-color:var(--mock);border-style:dashed;}
+  .c-mock .badge{color:var(--mock);}
+  .c-blocked{border-color:var(--blocked);}
+  .c-blocked .badge{color:var(--blocked);}
+  .c-backlog{border-color:var(--backlog);border-style:dashed;}
+  .c-backlog .badge{color:var(--backlog);}
+  .c-backlog .name{color:#6b7078;}
+  .c-backlog .desc{color:#555b63;}
+
+  /* ---------- context strip ---------- */
+  .context{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .ctx{border:1.5px solid;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:#fff;}
+  .ctx .title-row{display:flex;align-items:center;gap:9px;}
+  .ctx .cname{font-size:13.5px;font-weight:700;}
+  .ctx .ctx-note{font-size:10.5px;color:var(--muted);}
+  .ctx.l0{border-color:var(--verified);}
+  .ctx.l0 .badge{color:var(--verified);}
+  .ctx.l1{border-color:var(--backlog);border-style:dashed;}
+  .ctx.l1 .badge{color:var(--backlog);}
+  .ctx.l1 .cname{color:#6b7078;}
+
+  /* ---------- footer ---------- */
+  footer{margin-top:14px;border-top:1px solid var(--hair);padding-top:10px;display:flex;justify-content:space-between;gap:20px;font-size:11px;color:var(--muted);}
+  footer .left{font-family:ui-monospace,"Cascadia Mono","Segoe UI",monospace;}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div>
+      <h1>PCB 校验系统 · 当前真实状态架构图</h1>
+      <p class="sub">只标注有实跑证据的模块；规划中、未收口的部分单列上下文条带，不计入已验证能力。</p>
+    </div>
+    <div class="legend">
+      <span class="item"><span class="swatch verified"></span>verified · 已验证</span>
+      <span class="item"><span class="swatch partial"></span>partial · 部分不可比</span>
+      <span class="item"><span class="swatch mock"></span>mock · 假二进制回放</span>
+      <span class="item"><span class="swatch blocked"></span>blocked · 证据不足</span>
+      <span class="item"><span class="swatch backlog"></span>backlog · 未收口</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Lane 1: 输入层 -->
+    <section class="lane">
+      <div class="lane-head"><span class="lname">输入层</span><span class="len">INPUT</span></div>
+
+      <div class="card c-verified">
+        <div class="title-row"><span class="badge">verified</span><span class="name">.eprj3 工程文件（blink 样本）</span></div>
+        <div class="desc">解析计数：pads=6 / nets=3 / components=3 / sheets=1。</div>
+        <div class="ev">证据：runs/2026-12-09/D03-e2e/inspect-eprj3.stdout</div>
+      </div>
+
+      <div class="card c-blocked">
+        <div class="title-row"><span class="badge">blocked</span><span class="name">历史导出包</span></div>
+        <div class="desc">294 板样本 + blink fixture <code>out/</code>；294 尚未用 CLI 重导，pad-truth 仍是历史样本。</div>
+        <div class="ev">证据：runs/2026-12-09/D03-e2e/294/alignment-report.json</div>
+      </div>
+    </section>
+
+    <div class="arrow">→</div>
+
+    <!-- Lane 2: 摄取层 -->
+    <section class="lane">
+      <div class="lane-head"><span class="lname">摄取层</span><span class="len">INGESTION</span></div>
+
+      <div class="card c-verified">
+        <div class="title-row"><span class="badge">verified</span><span class="name">tools/jlc/eprj3.py · 只读解析</span></div>
+        <div class="desc">字段：PAD_NET / NET / COMPONENT / SHEET；只读，不写回工程。</div>
+        <div class="ev">证据：tests/test_jlc_eprj3.py · runs/2026-12-09/D03-e2e/inspect-eprj3.stdout</div>
+      </div>
+
+      <div class="card c-verified">
+        <div class="title-row"><span class="badge">verified</span><span class="name">tools/jlc/cli.py · LCEda 桥接</span></div>
+        <div class="desc">probe / open / session / invoke / close / coverage；真实 <code>lceda-pro.exe 4.1.126.e878aa07</code>。</div>
+        <div class="ev">证据：runs/2026-12-09/D03-cli/probe.json · open.json · export-native.json</div>
+      </div>
+
+      <div class="card c-mock">
+        <div class="title-row"><span class="badge">mock</span><span class="name">tools/jlc/tests · 17 场景用例</span></div>
+        <div class="desc">在临时目录假二进制上回放信封，不是真实桥接；另有对齐用例 9 个。</div>
+        <div class="ev">证据：tools/jlc/tests/test_jlc.py（17）· test_alignment.py（9）</div>
+      </div>
+    </section>
+
+    <div class="arrow">→</div>
+
+    <!-- Lane 3: 产物层 -->
+    <section class="lane">
+      <div class="lane-head"><span class="lname">产物层</span><span class="len">ARTIFACTS</span></div>
+
+      <div class="card c-verified c-partial-badge">
+        <div class="title-row">
+          <span class="badge">verified</span><span class="badge b-partial">partial</span>
+          <span class="name">五类导出产物</span>
+        </div>
+        <div class="desc">netlist / BOM / Gerber+DRL / pick-place / pad-truth。真实 <code>invoke scripts/export.js</code>：18 文件，elapsed_s=10.443，session 正常关闭（a77ab97b…）。</div>
+        <div class="desc">partial：netlist / pad-truth / BOM / PnP 四项 sha256 stable；Gerber、DRL 差异仅时间戳与未使用光圈，几何一致。</div>
+        <div class="ev">证据：runs/2026-12-09/D03-cli/export-native.json · blink/</div>
+      </div>
+
+      <div class="card c-verified">
+        <div class="title-row"><span class="badge">verified</span><span class="name">落盘校验 + sha256 复算</span></div>
+        <div class="desc">产物逐文件登记字节数与 sha256，复算比对。</div>
+        <div class="ev">证据：export-native.json <code>sha256</code> · 294 报告 <code>sources.*.sha256</code></div>
+      </div>
+    </section>
+
+    <div class="arrow">→</div>
+
+    <!-- Lane 4: 对齐层 -->
+    <section class="lane">
+      <div class="lane-head"><span class="lname">对齐层</span><span class="len">ALIGNMENT</span></div>
+
+      <div class="card c-verified c-partial-badge">
+        <div class="title-row">
+          <span class="badge">verified</span><span class="badge b-partial">partial</span>
+          <span class="name">alignment.py + 报告 schema</span>
+        </div>
+        <div class="desc">报告三块：truth_coverage / alignment_checks / mismatches；状态枚举 aligned · partial · mismatch · blocked · blocked_by_truth → <code>alignment-report.json</code>。</div>
+        <div class="desc">partial：blink pass 4 / unknown 4 / fail 0，truth_coverage 6/6=1.0。unknown 4：网表↔Gerber 无网络语义；pad-truth 6 vs flash 10 口径不可比；BOM 聚合行 vs PnP 逐位号行不可比；Gerber 缺 <code>%TF.FileFunction</code>。</div>
+        <div class="ev">证据：schemas/alignment-report.schema.json · export-native.json <code>alignment</code></div>
+      </div>
+
+      <div class="card c-blocked">
+        <div class="title-row"><span class="badge">blocked</span><span class="name">294 板对齐结论</span></div>
+        <div class="desc"><code>blocked_by_truth</code>：声明 719 / 数组 8，truth_coverage≈0.011127，fail 0、mismatches 为空；真值不足，<b>不是 mismatch</b>。</div>
+        <div class="ev">证据：runs/2026-12-09/D03-e2e/294/alignment-report.json</div>
+      </div>
+
+      <div class="card c-blocked">
+        <div class="title-row"><span class="badge">blocked</span><span class="name">环境受限 · WSL 直跑 cli.py export</span></div>
+        <div class="desc">WSL 路径边界误报；环境限制，非能力缺失。导出改在 Windows 侧副本目录完成。</div>
+        <div class="ev">证据：export-native.json <code>caveats</code></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="context">
+    <div class="ctx l0">
+      <div class="title-row"><span class="badge">verified · 封存</span><span class="cname">L0 判定链：kernel/ + eval/run_all.py</span><span class="ctx-note">上下文条带，本批未改，不展开细节</span></div>
+      <div class="desc">等价性判定链已封存；eval 5/5：M1 开路 / M2 短路 / M3 缺过孔 / M4 缺焊盘 / baseline 全部 PASS。</div>
+      <div class="ev">证据：runs/2026-12-09/D03-e2e/eval-all.stdout（PASS 5/5）</div>
+    </div>
+    <div class="ctx l1">
+      <div class="title-row"><span class="badge">backlog · advisory</span><span class="cname">L1 设计评审：design_review/</span><span class="ctx-note">未收口，不计入已验证能力</span></div>
+      <div class="desc">DFM-01 孔环：profile 缺 via 环限值字段 → unknown；DFM-02 线宽线距：9 项 unknown；handler 被 BOM/stackup 门控；校准集 good 缺 9 / bad 缺 6 / field 缺 5，4 块 real-unknown 待双人标注。</div>
+      <div class="ev">证据：runs/2026-12-09/D03-dfm/summary.json · calibration/gaps.md</div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="left">pcb-verify @ f114cf7 · 2026-12-09 · 回归 256 / jlc 26 / eval 5/5</span>
+    <span>口径：verified=有实跑证据；mock=假二进制回放；blocked=证据不足</span>
+  </footer>
+
+</div>
+</body>
+</html>

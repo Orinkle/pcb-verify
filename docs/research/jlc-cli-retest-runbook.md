@@ -58,3 +58,5 @@ python3 tools/jlc/alignment.py --project <工程> --export runs/2026-12-09/D03-c
 - 本机 `D:\EDA\JLC-EDA\lceda-pro.exe`，产品版本 `3.2.186`（Pro），低于 4.1.70。
 - `--help` / `doctor` / `open --headless true` 均被当 GUI 拉起，超时强杀，无 JSON、无 sessionId。
 - 结论：`blocked_pending_update`；等待用户确认下载与安装。
+
+> **状态更新（2026-12-09 11:14 追加）**：用户已完成升级，`D:\EDA\JLC-EDA` 现为 **4.1.126**；本 §5 为升级前快照，不再代表当前状态。最新实测与复现命令见 `jlc-cli-probe.md` §3.3；§2–§4 的「如何复测」仍适用，结论须写成 `cli_available` 而非 `blocked_pending_update`。

@@ -87,7 +87,8 @@
 | `s_000xG5Ji8Io` | S4 | 端到端与文档 | done | `docs/research/ecosystem-alignment-2026-12-09.md`（132 行，`ea6e7cc` verified_export）、`runs/2026-12-09/D03-e2e`、`runs/2026-12-09/D03-cli` | 完成入库；用户指定**唯一保留**的 subagent |
 | `s_000xG5Jglgb` | C1 | CLI 社区线索 | done | `docs/research/community-jlc-cli.md`（`f12bfcb`） | 60 分钟收口，完成 |
 | `s_000xG5Jt0oj` | C2 | DFM 翻车案例 | done | `docs/research/community-dfm-cases.md`（`f12bfcb`） | 60 分钟收口，完成 |
-| `s_000xGsukvVX` | S5 | 架构可视化 | cancelled（11:01 按令暂停，待 S4+S6 完成后重启） | 部分文件保留（未入库） | 提前画会画未验证内容；重启后重做 |
+| `s_000xGsukvVX` | S5 | 架构可视化 | cancelled（11:01 暂停） | 首批草稿未入库，作废 | 提前画会画未验证内容，按令重做 |
+| `s_000xrHrrJyX` | S5（重派） | 真实状态架构图 | done | `docs/diagrams/pcb-verify-architecture.html`（212 行）、`docs/diagrams/pcb-verify-architecture.png`、`D:\Personal\JLC\pcb-verify-architecture.png`（1600×835，sha256 `a96e5588…c54f4`） | S4+S6 完成后启动；已按 verified/partial/mock/blocked/backlog 标注 |
 | `s_000xGsuZqTB` | S6 | 只读 QA 审计 | done | `docs/research/d03-qa-audit.md`（59 行，`bdd2096`） | 只读审计完成：代码/报告/schema 无硬错误，仅文档标签与历史计数滞后；保留待命 |
 
 补充：D02 的 subagent（`s_000M5Oy*`）已在 2026-12-07 的「Agent 终止」节登记，本节不重复。
