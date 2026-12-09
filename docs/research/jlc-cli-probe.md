@@ -1,7 +1,7 @@
 # JLCEDA 专业版 CLI 可用性侦察（2026-12-09）
 
 > 只读侦察：未改 PATH/注册表/仓库代码、未 push。报告分「升级后实测」与「升级前历史证据」两段；
-> 真实导出链路尚未验证，不把导出结果记为 verified。
+> blink 导出 smoke 已跑通一次；294 工程复测与坐标级几何复核仍待完成，不把全量结果记为 verified。
 
 ## 1. 环境
 
@@ -12,7 +12,7 @@
 
 ## 2. 结论（双栏，最终判定以 Windows native 为准）
 
-**最终判定：`cli_available`（Windows native，产品 4.1.126）。** 三条验收判据已满足 **3/3**；真实导出仍未验证，`next_action=verify_export`。
+**最终判定：`cli_available`（Windows native，产品 4.1.126）。** 三条验收判据已满足 **3/3**；blink 导出 smoke 已跑通一次；`next_action=verify_294_export`（294 工程复测）。
 
 | 字段 | 值 |
 |---|---|
@@ -20,7 +20,7 @@
 | `min_version` | `4.1.70` |
 | `local_version` | `4.1.126`（build `e878aa07`，Pro），≥ `4.1.70` |
 | `web_supported` | `false` |
-| `next_action` | `verify_export`（复测 open→invoke 导出链路与落盘核对） |
+| `next_action` | `verify_294_export`（用 294 工程复测导出链路、产物落盘与对齐复核） |
 
 | 侧 | 判定 | 说明 |
 |---|---|---|
@@ -49,6 +49,17 @@
 - stderr 四次均为 crashpad `TransactNamedPipe ... (0xEA)` 非致命告警，不影响信封。
 - help 原文备注：PowerShell 不捕获该程序 stdout；不要用 `$x = & lceda-pro --help` 或 `> out.txt`，需用管道 `| Out-String` 或 `Start-Process -Wait -RedirectStandardOutput`。
 
+### 3.3 真实导出 smoke（2026-12-09 11:16，原生 Windows）
+
+- 运行方式：原生 Windows Python + 4.1.126；`tools/jlc/cli.py` 复制到 D 盘执行，非 mock CLI。
+- **probe**（仓库落盘 `runs/2026-12-09/D03-cli/probe.json`）：
+  `{"ok":true,"available":true,"cli":"lceda-pro.exe","version":"4.1.126.e878aa07","connected":true,"reason":"ok"}`
+- **export**（操作机实录信封，仓库未留存该 JSON）：
+  `{"ok":true,"files":[...18 个...],"sessionId":"a77ab97b-…","elapsed_s":10.443,"session_close":{"ok":true,"closed":true}}`
+- 产物目录 `runs/2026-12-09/D03-cli/blink/`：`netlist.net`、`pad-truth.json`、`bom.csv`、`pnp.csv`、`gerber.zip`；`gerber/` 含 GTL/GBL/GTS/GBS/GTO/GBO/GKO/GTP/GDD 九层、两个 DRL（PTH/Via）、`FlyingProbeTesting.json`（另有 `PCB下单必读.txt` 说明件）。
+- 重复导出稳定性（`blink/` 与 `blink2/` 两次产物哈希比对）：`netlist.net`、`pad-truth.json`、`bom.csv`、`pnp.csv` **stable**；`GTL/GBL/DRL` **DIFF**。差异明细：仅 `G04` 时间戳（`11:16:32` vs `11:16:49`）与未使用光圈 `%ADD15C,0.0671` vs `0.1100`（D15 在两侧均无 `D15*` 选中）。**重复导出非字节稳定**，原因是时间戳 + 未使用光圈；几何等价待坐标级复核。
+- **alignment**（`blink/alignment-report.json`）：`status=partial`，`pass 4 / unknown 4 / fail 0 / blocked 0`，`truth_coverage 6/6=1.0`；`mismatches` 为空。
+
 ## 4. 升级前历史证据（3.2.186，仅存档；不代表当前状态）
 
 > 以下为升级前旧包的实测与扫描结果，保留用于追溯；旧包已被 4.1.126 覆盖，当前结论以第 3 节为准。
@@ -66,7 +77,7 @@
 | 2 | `doctor` 返回 JSON 信封 | ✅ 满足 | `ok:true`，`endpoint=JLCEDAPro916f4a3f`；`connected:false` 为未开编辑器正常态 |
 | 3 | `open --headless true` 返回 `sessionId` | ✅ 满足 | `sessionId=4fa58b7d-4f55-4c69-a51f-cb5989114ab7`；`session close --destroy` 后 list 清空 |
 
-- 仍待验证：真实导出链路（`open` → `invoke scripts/export.js` → 解包 Gerber → 核对必需文件与落盘字节）；在其跑通前，导出结论保持未验证。
+- blink 工程导出 smoke 已跑通一次（见 3.3）：probe `connected=true`、export `ok`、18 个产物落盘、session 正常关闭；对齐 `partial`（pass 4 / unknown 4 / fail 0，coverage 6/6）。下一步用 294 工程复测导出链路，并完成 Gerber 坐标级几何复核。
 
 ## 6. 官方约束
 
