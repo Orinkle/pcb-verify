@@ -4,7 +4,7 @@
 > **社区结论是 hypothesis，不直接改规则 severity**；只摘要不复制原文，不记录用户名；无高置信案例处写「无有效信号」，不硬凑。
 > 检索范围：嘉立创社区/帮助中心、PCBWay 帮助中心、EEVblog、Reddit r/PrintedCircuitBoard、TI/ST/Cadence 社区、Altium 资料、Hackaday、厂刊案例。检索日期 2026-12-09（Asia/Shanghai）。
 > 置信度：**官方**=板厂/器件厂正式文档、帮助中心或工作人员书面回复；**可复现**=有回板/实测样本且记录根因与验证动作；**传闻**=论坛经验、二手转述或厂刊案例，无回板闭环；**无有效信号**=未检索到高置信案例。
-> 本地验证：仓库 `/home/user/WorkBuddy/JLC/pcb-verify` 未挂载到本机（本机 `D:\Personal\JLC` 仅见 worklog）；远端可对照 `runs/2026-12-07/D02-smoke/{blink,M1_open_circuit,rev3-4layer,ucamco-coldfire}`。下列卡片本机均无法复现。
+> 本地验证：本卡已入库 `/home/user/WorkBuddy/JLC/pcb-verify/docs/research/`；本地复核以仓库内命令为准。本轮只做资料核对，未在仓库内复跑下列案例；可对照 `runs/2026-12-07/D02-smoke/{blink,M1_open_circuit,rev3-4layer,ucamco-coldfire}`。
 > 规则口径：DFM-01 孔环；DFM-02 线宽/线距；DFM-03 铜到板边/槽边；DFM-04 槽孔宽/长宽比；DFM-05 阻焊桥/开窗；DFM-06 via-in-pad 未填/未盖；PWR-01 LDO 电容距离；PWR-02 LDO 散热；PROT-01 连接器 ESD；THM-01 散热过孔；CLK-01 晶振距离/对称；TEST-01 fiducial/测试点。
 
 ## C2-01 DFM-01：via 孔环被判零环，板厂评审要求加大盘或减钻

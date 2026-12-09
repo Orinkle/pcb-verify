@@ -68,3 +68,26 @@
 补充说明：
 - 上表第 6 行在原表中状态为 `running`；实际产物在终止前已全部写入并核对，故以 `6abccac` 入库，状态更新为 `cancelled（产物已入库）`。
 - 本轮共终止 7 个 subagent；未删除任何文件；未 push。
+
+## Agent ID 对照（2026-12-09 D03）
+
+> 因跨批次出现重名（L1 批次的 `S1` 与生态批次的 `S1` 不是同一个包），本节固定唯一 ID。
+> **别名规则**：生态对齐批次里 `S1` 只指 `.eprj3` 摄取；L1/DFM 的旧 `S1` 记作 `S1-legacy`。以后新包用 `E1/E2…` 或 `S1A/S1B`，不复用 `S1`。
+
+| agent_id | 编号 | 任务 | 状态 | 产物 | 终止/保留原因 |
+|---|---|---|---|---|---|
+| `s_000x3Bnpxvf` | S1-legacy | L1 DFM-01 口径 + DFM-02 线距 | cancelled（12:20 重新收敛） | `design_review/checks.py`、`tests/test_design_review_dfm.py`、`docs/research/dfm01-via-vs-pth-2026-12-09.md`、`runs/2026-12-09/D03-dfm*`（`917b310`） | L1 暂停，WIP 封存；口径未收口 |
+| `s_000x3BnpPr0` | S2-legacy | L1 PWR/CLK handler | done | `checks_power_clock.py`、`tests/test_design_review_power_clock.py`、`runs/2026-12-09/D03-power`（`917b310`） | 完成入库，统一清理 |
+| `s_000x3Bn3eqo` | S3-legacy | L1 PROT/THM/TEST handler | done | `checks_prot_thermal_test.py`、`tests/test_design_review_prot_thermal_test.py`、`runs/2026-12-09/D03-prot`（`917b310`） | 完成入库，统一清理 |
+| `s_000x3BneRZx` | S4-legacy | L1 校准集盘点 | done | `calibration/`（`917b310`） | 完成入库，统一清理 |
+| `s_000xedX5biF` | S0 | 生态 CLI 侦察 | done | `docs/research/jlc-cli-probe.md`（`f12bfcb`） | 结论 `blocked_pending_update`，不再探测 |
+| `s_000xedXgsQO` | S1 | `.eprj3` 摄取 | done | `tools/jlc/eprj3.py`、`tests/test_jlc_eprj3.py`、`docs/research/eprj3-ingest-2026-12-09.md`（`c6d676a`） | 完成入库，统一清理 |
+| `s_000xedXteep` | S2 | CLI adapter 硬化 | done | `tools/jlc/cli.py`、`tools/jlc/tests/test_jlc.py`、`docs/research/cli-adapter-hardening-2026-12-09.md`（`c6d676a`） | 完成入库，统一清理 |
+| `s_000xedX71Ok` | S3 | 对齐契约与报告 | done | `tools/jlc/alignment.py`、`schemas/alignment-report.schema.json`、`runs/2026-12-09/D03-align`（`f12bfcb`） | 已改判 `blocked_by_truth`，完成 |
+| `s_000xG5Ji8Io` | S4 | 端到端与文档 | done | `docs/research/ecosystem-alignment-2026-12-09.md`、`runs/2026-12-09/D03-e2e`（`f12bfcb`） | 完成入库，统一清理 |
+| `s_000xG5Jglgb` | C1 | CLI 社区线索 | done | `docs/research/community-jlc-cli.md`（`f12bfcb`） | 60 分钟收口，完成 |
+| `s_000xG5Jt0oj` | C2 | DFM 翻车案例 | done | `docs/research/community-dfm-cases.md`（`f12bfcb`） | 60 分钟收口，完成 |
+| `s_000xGsukvVX` | S5 | 架构可视化 | cancelled（按令等 QA 后重启） | 部分文件保留（未入库） | 等 S4+S6 后重启，不提前画 |
+| `s_000xGsuZqTB` | S6 | 只读 QA 审计 | running | `docs/research/d03-qa-audit.md`（待落盘） | 审计完成后终止 |
+
+补充：D02 的 subagent（`s_000M5Oy*`）已在 2026-12-07 的「Agent 终止」节登记，本节不重复。
