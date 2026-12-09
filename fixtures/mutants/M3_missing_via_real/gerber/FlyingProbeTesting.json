@@ -1,0 +1,23 @@
+{
+"lengthUnit": "mil",
+"remark": [],
+"components": {
+	"fields": ["COMPONENT_NO", "COMPONENT_NAME", "LAYER", "X_COORDINATE", "Y_COORDINATE", "ANGLE"],
+	"rows": [
+		[1, "D1", "T", 350, 150, 0],
+		[2, "J1", "T", 100, 150, 0],
+		[3, "R1", "T", 240, 150, 0]
+	]
+},
+"pins": {
+	"fields": ["PIN_NO", "PIN_NAME", "PIN_X", "PIN_Y", "LAYER", "PIN_TYPE", "NET_NAME", "NET_TYPE", "PAD_SHAPE", "PAD_SIZEX", "PAD_SIZEY", "HOLE_SIZE", "HOLE_LEN", "PAD_ANGLE"],
+	"rows": [
+		[1, "D1_1", 381.1, 150, "T", "SMD", "LED_A", "", "R", 33.46, 37.4, 0, 0, 0],
+		[2, "D1_2", 318.9, 150, "T", "SMD", "GND", "GND", "R", 33.46, 37.4, 0, 0, 0],
+		[3, "J1_1", 50, 150, "T", "SMD", "CTRL", "", "R", 60, 60, 0, 0, 0],
+		[4, "J1_2", 150, 150, "T", "SMD", "GND", "GND", "R", 60, 60, 0, 0, 0],
+		[5, "R1_1", 210.34, 150, "T", "SMD", "CTRL", "", "R", 31.751, 34.016, 0, 0, 0],
+		[6, "R1_2", 269.66, 150, "T", "SMD", "LED_A", "", "R", 31.751, 34.016, 0, 0, 0]
+	]
+}
+}

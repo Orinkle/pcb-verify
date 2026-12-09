@@ -1,0 +1,15 @@
+verdict: not_equivalent  (mode=observe, exit_code=0, blockers=4)
+skipped non-copper layers: 7 (Gerber_BoardOutlineLayer.GKO, Gerber_BottomSilkscreenLayer.GBO, Gerber_BottomSolderMaskLayer.GBS, Gerber_DrillDrawingLayer.GDD, Gerber_TopPasteMaskLayer.GTP, Gerber_TopSilkscreenLayer.GTO, Gerber_TopSolderMaskLayer.GTS)
+checks:
+  [fail      ] pad_count: expected 6, rebuilt 8
+  [fail      ] multi_pin_net_count: expected 3, rebuilt 4
+  [fail      ] net_size_distribution: expected [2, 2, 2], rebuilt [2, 2, 2, 2]
+  [pass      ] net_name_unique_mapping: OK
+  [pass      ] pad_net_assignment: OK
+  [pass      ] pad_truth_coverage: OK 6/6
+findings:
+  F000001 MISSING_VIA                      multi        (3.810,2.032) (3.810,2.032)
+  F000002 MULTI_PIN_NET_COUNT_MISMATCH     multi        
+  F000003 NET_SIZE_DISTRIBUTION_MISMATCH   multi        
+  F000004 OPEN_CIRCUIT                     multi        (3.810,2.032) (3.810,2.032)
+  F000005 PAD_COUNT_MISMATCH               multi        

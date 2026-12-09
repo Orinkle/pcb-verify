@@ -1,0 +1,9 @@
+case: p0-real-M3
+  [skipped] project   case 未给工程目录
+  [skipped] export    case 未要求导出，使用预置生产包
+  [ok     ] l0        verdict=not_equivalent blockers=4 findings=5 input_mode=A
+  [ok     ] explain   规则解释 5 条（离线可复现）
+  [ok     ] validate  L1 / L2 越权校验通过
+  [ok     ] report    report.md（六步留痕 / 五项检查 / 缺陷与解释 / 边界）
+status: defect  (l0 verdict=not_equivalent, exit=0)
+report: /home/user/WorkBuddy/JLC/pcb-verify/out/p0-real-M3/report.md

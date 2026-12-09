@@ -1,0 +1,154 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "F000001",
+    "fingerprint": "169783f1ba15253c",
+    "code": "MISSING_VIA",
+    "detector": "kernel.equivalence",
+    "layer": "multi",
+    "evidence": {
+      "source_files": [
+        "Gerber_BottomLayer.GBL",
+        "Gerber_TopLayer.GTL",
+        "Drill_PTH_Through.DRL",
+        "Drill_PTH_Through_Via.DRL"
+      ],
+      "coordinates_mm": [
+        {
+          "x": 3.81,
+          "y": 2.032,
+          "role": "pad"
+        },
+        {
+          "x": 3.81,
+          "y": 2.032,
+          "role": "pad"
+        }
+      ],
+      "nets": [
+        "GND"
+      ],
+      "note": "cross-layer aligned pads of the same net sit in different rebuilt groups; drill missing at the break point"
+    }
+  },
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "F000002",
+    "fingerprint": "526a43a19fb0d2a7",
+    "code": "MULTI_PIN_NET_COUNT_MISMATCH",
+    "detector": "kernel.equivalence",
+    "layer": "multi",
+    "evidence": {
+      "source_files": [
+        "Gerber_BottomLayer.GBL",
+        "Gerber_TopLayer.GTL",
+        "Drill_PTH_Through.DRL",
+        "Drill_PTH_Through_Via.DRL"
+      ],
+      "counts": {
+        "expected": 3,
+        "rebuilt": 4
+      }
+    },
+    "severity": "blocker"
+  },
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "F000003",
+    "fingerprint": "e9bc06de7da6d1c7",
+    "code": "NET_SIZE_DISTRIBUTION_MISMATCH",
+    "detector": "kernel.equivalence",
+    "layer": "multi",
+    "evidence": {
+      "source_files": [
+        "Gerber_BottomLayer.GBL",
+        "Gerber_TopLayer.GTL",
+        "Drill_PTH_Through.DRL",
+        "Drill_PTH_Through_Via.DRL"
+      ],
+      "counts": {
+        "expected": [
+          2,
+          2,
+          2
+        ],
+        "rebuilt": [
+          2,
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    "severity": "blocker"
+  },
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "F000004",
+    "fingerprint": "de8ede246ed01bdb",
+    "code": "OPEN_CIRCUIT",
+    "detector": "kernel.equivalence",
+    "layer": "multi",
+    "evidence": {
+      "source_files": [
+        "Gerber_BottomLayer.GBL",
+        "Gerber_TopLayer.GTL",
+        "Drill_PTH_Through.DRL",
+        "Drill_PTH_Through_Via.DRL"
+      ],
+      "coordinates_mm": [
+        {
+          "x": 3.81,
+          "y": 2.032,
+          "role": "pad"
+        },
+        {
+          "x": 3.81,
+          "y": 2.032,
+          "role": "pad"
+        }
+      ],
+      "pads": [
+        {
+          "designator": "J1",
+          "pin": "2",
+          "net_expected": "GND",
+          "net_rebuilt": null
+        },
+        {
+          "designator": "D1",
+          "pin": "2",
+          "net_expected": "GND",
+          "net_rebuilt": null
+        }
+      ],
+      "nets": [
+        "GND"
+      ],
+      "note": "net GND rebuilt into 2 groups"
+    },
+    "severity": "blocker"
+  },
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "F000005",
+    "fingerprint": "1418ddb3c0dd1861",
+    "code": "PAD_COUNT_MISMATCH",
+    "detector": "kernel.equivalence",
+    "layer": "multi",
+    "evidence": {
+      "source_files": [
+        "Gerber_BottomLayer.GBL",
+        "Gerber_TopLayer.GTL",
+        "Drill_PTH_Through.DRL",
+        "Drill_PTH_Through_Via.DRL"
+      ],
+      "counts": {
+        "expected": 6,
+        "rebuilt": 8
+      },
+      "note": "component pad count differs from netlist/pad-truth"
+    },
+    "severity": "blocker"
+  }
+]

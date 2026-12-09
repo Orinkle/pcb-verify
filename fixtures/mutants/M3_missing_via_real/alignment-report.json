@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-09T03:16:59+00:00",
+  "project": "blink",
+  "export_dir": "blink",
+  "status": "partial",
+  "truth_coverage": {
+    "declared": 6,
+    "actual": 6,
+    "ratio": 1.0,
+    "status": "ok"
+  },
+  "sources": {
+    "bom.csv": {
+      "bytes": 172,
+      "sha256": "ae8019e7cd28b858c31614954ce6665809711d2ed16fa5e082bf9a54d64f9fa2"
+    },
+    "gerber.zip": {
+      "bytes": 13519,
+      "sha256": "27107fd2a5fb8c2a862985cf8cad94242dd2678da56dad73799a97ff5c652950"
+    },
+    "netlist.net": {
+      "bytes": 1112,
+      "sha256": "47c8be6bbebaa659749a573bcf4ce29cf07c7b55019a55069bd0764b6ed48099"
+    },
+    "pad-truth.json": {
+      "bytes": 881,
+      "sha256": "332f2673e4a65cee80214cc615c90a4932277eda38330c44b805b72f191eb870"
+    },
+    "pnp.csv": {
+      "bytes": 477,
+      "sha256": "5217b3c532d68f8e219d02925f53627965c1d5c28da26ee5739afa55ef6a01a7"
+    },
+    "gerber/Drill_PTH_Through.DRL": {
+      "bytes": 224,
+      "sha256": "824c9ae78bd3fd95faf263fd4939587efcc3560ffc07f7612c3d26c9f34548c5"
+    },
+    "gerber/Drill_PTH_Through_Via.DRL": {
+      "bytes": 228,
+      "sha256": "764c8b54c66580ec3daf55c8755333501aa08df6d4e5701061f3fb0d0a1787d9"
+    },
+    "gerber/FlyingProbeTesting.json": {
+      "bytes": 927,
+      "sha256": "150eea08324cbf9cb05872cbe6fa84ab7ba9c600cec2d8440abc05bd709dfbf0"
+    },
+    "gerber/Gerber_BoardOutlineLayer.GKO": {
+      "bytes": 740,
+      "sha256": "413fa604f509c5e7e30e310f568a508e06052f558feaadc360e939fdcfcf31ee"
+    },
+    "gerber/Gerber_BottomLayer.GBL": {
+      "bytes": 796,
+      "sha256": "3fd3e6b09d450e95efe58a3a9a42091aa945fdb0e20eaebeeedbbbd6477f447e"
+    },
+    "gerber/Gerber_BottomSilkscreenLayer.GBO": {
+      "bytes": 631,
+      "sha256": "e08008c2266cba1b52732b716aecec6c76130b6a79f97a0224d6a050ff30e2de"
+    },
+    "gerber/Gerber_BottomSolderMaskLayer.GBS": {
+      "bytes": 631,
+      "sha256": "af7abb2f7a49dc200b092fbbe2657eafd8782662ef7065368d5bcea27b1aad77"
+    },
+    "gerber/Gerber_DrillDrawingLayer.GDD": {
+      "bytes": 28774,
+      "sha256": "25497b2a37db4733a78318fb353b740080c747a2e68c0828cc109e52387a87d1"
+    },
+    "gerber/Gerber_TopLayer.GTL": {
+      "bytes": 1272,
+      "sha256": "2545f2d69a2a0184656e8232ee3bfdbc67cb32011dbb16382a503bccaa07781b"
+    },
+    "gerber/Gerber_TopPasteMaskLayer.GTP": {
+      "bytes": 1401,
+      "sha256": "4ca3eb3783fae810cd588b3c96a50ba11c6601c0fa8d79b7dfe0e48faf15333a"
+    },
+    "gerber/Gerber_TopSilkscreenLayer.GTO": {
+      "bytes": 2093,
+      "sha256": "416654557ccfd5e56fe60c249896d5ff29ffec86b3fe42f0cfff36340acd6ea4"
+    },
+    "gerber/Gerber_TopSolderMaskLayer.GTS": {
+      "bytes": 1176,
+      "sha256": "4e0effebd111baeba403230322e61f7425b8414e3769a7718f4f2731341396ac"
+    },
+    "gerber/PCB下单必读.txt": {
+      "bytes": 94,
+      "sha256": "dcb3ee1c645c17a009d70726ad9ab708b68a074556fabcf75a4a059d3b43ec59"
+    }
+  },
+  "alignment_checks": [
+    {
+      "id": "eprj3_parse",
+      "left": {
+        "name": "blink.eprj3",
+        "value": 4
+      },
+      "right": {
+        "name": "usable",
+        "value": 1
+      },
+      "status": "pass",
+      "reason": ".eprj3 可解析；counts: pads=6, nets=3, components=3, sheets=1；PAD_NET/网络归属数据可用。"
+    },
+    {
+      "id": "netlist_nets",
+      "left": {
+        "name": "netlist.net",
+        "value": 3
+      },
+      "right": {
+        "name": "eprj3",
+        "value": 3
+      },
+      "status": "pass",
+      "reason": "网表网络数与工程 nets 数一致。"
+    },
+    {
+      "id": "netlist_vs_gerber_nets",
+      "left": {
+        "name": "netlist",
+        "value": null
+      },
+      "right": {
+        "name": "gerber",
+        "value": null
+      },
+      "status": "unknown",
+      "reason": "RS-274X 无网络语义：Gerber 只记录光圈 / 坐标 / 走线几何，不含网络名归属，不能由焊盘数推导网络数；网络对照须用网表或工程文件。"
+    },
+    {
+      "id": "pads_truth_vs_gerber",
+      "left": {
+        "name": "pad-truth",
+        "value": 6
+      },
+      "right": {
+        "name": "gerber copper flashes",
+        "value": 10
+      },
+      "status": "unknown",
+      "reason": "pad-truth 去重后 6 条 vs Gerber 铜层 flash 10 个，计数不等；两侧口径不可比（通孔/贴片焊盘在多层重复 flash，overlay/单面板亦有差异），不判 mismatch，需坐标级匹配复核。 口径提示：真值按唯一 ref.pin 计数，Gerber 按层 flash 计数。"
+    },
+    {
+      "id": "bom_vs_placement",
+      "left": {
+        "name": "bom.csv",
+        "value": 3
+      },
+      "right": {
+        "name": "pnp.csv",
+        "value": 3
+      },
+      "status": "unknown",
+      "reason": "BOM 聚合行 3 vs PNP 逐位号行 3；行口径不可比，不判 mismatch。 组件级参考：BOM 数量合计 3，PNP 位号 3，差异待核。"
+    },
+    {
+      "id": "layers_vs_files",
+      "left": {
+        "name": "eprj3 layers",
+        "value": null
+      },
+      "right": {
+        "name": "gerber files",
+        "value": 9
+      },
+      "status": "unknown",
+      "reason": "导出包无 %TF.FileFunction 属性（出现 0 次），层身份只能按文件名 / G04 注释识别；层数与文件数对照仅作参考，不下结论。"
+    },
+    {
+      "id": "required_files",
+      "left": {
+        "name": "satisfied",
+        "value": 4
+      },
+      "right": {
+        "name": "required",
+        "value": 4
+      },
+      "status": "pass",
+      "reason": "必需文件齐备且非空。"
+    },
+    {
+      "id": "sha256_stability",
+      "left": {
+        "name": "pass-1",
+        "value": 1
+      },
+      "right": {
+        "name": "pass-2",
+        "value": 1
+      },
+      "status": "pass",
+      "reason": "同一目录两次哈希计算一致。 口径提示：本检查只验证同一份文件的可复算性；「重复导出」（CLI 重新导出后产物是否稳定）不在覆盖范围，需真实 CLI 复测。"
+    }
+  ],
+  "mismatches": [],
+  "summary": {
+    "pass": 4,
+    "fail": 0,
+    "unknown": 4,
+    "blocked": 0,
+    "truth_coverage_ratio": 1.0
+  }
+}

@@ -1,0 +1,4 @@
+Designator	Device	Footprint	Mid X	Mid Y	Ref X	Ref Y	Pad X	Pad Y	Pins	Layer	Rotation	SMD	Comment	Value	Type	Supplier	Datasheet
+"J1"	"CTRL"	"HDR_2P"	"2.54mm"	"3.81mm"	"2.54mm"	"3.81mm"	"1.27mm"	"3.81mm"	"2"	"T"	"0"	"Yes"	"CTRL"	""	""	""	""
+"R1"	"R0603"	"R0603"	"6.096mm"	"3.81mm"	"6.096mm"	"3.81mm"	"5.343mm"	"3.81mm"	"2"	"T"	"0"	"Yes"	"R0603"	""	""	""	""
+"D1"	"LED0603"	"LED0603"	"8.89mm"	"3.81mm"	"8.89mm"	"3.81mm"	"9.68mm"	"3.81mm"	"2"	"T"	"0"	"Yes"	"LED0603"	""	""	""	""

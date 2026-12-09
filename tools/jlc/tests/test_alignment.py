@@ -2,7 +2,7 @@
 
 在临时目录里基于 ``fixtures/blink/out`` 伪造对齐 / 缺文件 / 真值覆盖不足 /
 无工程场景，覆盖新报告结构（``truth_coverage`` / ``alignment_checks`` /
-``mismatches``）与状态判定：
+``mismatches``）与坐标级焊盘匹配、BOM/PNP 位号 join、层表映射判定：
 
 - ``aligned``：可比检查全部通过；
 - ``partial``：无 mismatch，但存在 unknown/blocked；
@@ -31,30 +31,41 @@ sys.path.insert(0, str(REPO_ROOT))
 from tools.jlc import alignment  # noqa: E402
 
 
+def _write_bom(export: Path, designators: list[str]) -> None:
+    bom = ["No.\tQuantity\tComment\tDesignator\tFootprint\tValue"]
+    for i, desig in enumerate(designators, start=1):
+        bom.append(f"{i}\t1\tC{ i }\t{desig}\tC0805\t100nF")
+    (export / "bom.csv").write_text("\n".join(bom) + "\n", encoding="utf-8")
+
+
+def _write_pnp(export: Path, designators: list[str]) -> None:
+    pnp = ["Designator\tDevice\tFootprint"]
+    for desig in designators:
+        pnp.append(f"{desig}\tC0805\tC0805")
+    (export / "pnp.csv").write_text("\n".join(pnp) + "\n", encoding="utf-8")
+
+
 def _build_aligned_export(tmp: Path) -> Path:
-    """复制 blink 生产包，补齐与 Gerber 计数对齐的 pad-truth / BOM / PNP。"""
+    """复制 blink 生产包，补齐与 Gerber flash 坐标对齐的 pad-truth / BOM / PNP。"""
     src = REPO_ROOT / "fixtures" / "blink" / "out"
     export = tmp / "export"
     shutil.copytree(src, export)
 
-    gerber_pads = alignment._gerber_pad_count(export)[0]
+    flashes, _ = alignment._collect_copper_flashes(export)
     entries = [
-        {"ref": "U1", "num": str(i + 1), "net": "NET", "x": 0, "y": 0}
-        for i in range(gerber_pads)
+        {"ref": f"U{i + 1}", "num": str(i + 1), "net": "NET",
+         "x": round(f["x"], 4), "y": round(f["y"], 4)}
+        for i, f in enumerate(flashes)
     ]
     (export / "pad-truth.json").write_text(
-        json.dumps({"padCount": gerber_pads, "pads": entries}),
+        json.dumps({"lengthUnit": "mm", "padCount": len(entries),
+                    "pads": entries}),
         encoding="utf-8",
     )
 
-    n = 3
-    bom = ["No.\tQuantity\tComment\tDesignator\tFootprint\tValue"]
-    pnp = ["Designator\tDevice\tFootprint"]
-    for i in range(n):
-        bom.append(f"{i + 1}\t1\tC{i + 1}\tC{i + 1}\tC0805\t100nF")
-        pnp.append(f"C{i + 1}\tC0805\tC0805")
-    (export / "bom.csv").write_text("\n".join(bom) + "\n", encoding="utf-8")
-    (export / "pnp.csv").write_text("\n".join(pnp) + "\n", encoding="utf-8")
+    desigs = ["C1", "C2", "C3"]
+    _write_bom(export, desigs)
+    _write_pnp(export, desigs)
     return export
 
 
@@ -79,8 +90,12 @@ class TestAlignment(unittest.TestCase):
     def _by_check(report: dict) -> dict:
         return {c["id"]: c for c in report["alignment_checks"]}
 
+    # ------------------------------------------------------------------ #
+    # 既有口径回归
+    # ------------------------------------------------------------------ #
+
     def test_partial_when_unknowns_no_mismatch(self) -> None:
-        """缺可选数据 / 格式受限导致 unknown，但无 mismatch → partial，退出 0。"""
+        """可比检查通过，仅网络语义检查 unknown → partial，退出 0。"""
         export = _build_aligned_export(self.tmp)
         out = self.tmp / "report.json"
         code, report = self._run(REPO_ROOT / "fixtures" / "blink", export, out)
@@ -94,7 +109,8 @@ class TestAlignment(unittest.TestCase):
         checks = self._by_check(report)
         self.assertEqual(checks["required_files"]["status"], "pass")
         self.assertEqual(checks["pads_truth_vs_gerber"]["status"], "pass")
-        self.assertEqual(checks["bom_vs_placement"]["status"], "unknown")
+        self.assertEqual(checks["bom_vs_placement"]["status"], "pass")
+        self.assertEqual(checks["layers_vs_files"]["status"], "pass")
         # Gerber 不可推导网络数：固定 unknown，不得用焊盘数冒充。
         self.assertEqual(checks["netlist_vs_gerber_nets"]["status"], "unknown")
         self.assertIn("RS-274X", checks["netlist_vs_gerber_nets"]["reason"])
@@ -164,24 +180,6 @@ class TestAlignment(unittest.TestCase):
         self.assertNotEqual(checks["pads_truth_vs_gerber"]["status"], "fail")
         self.assertEqual(report["truth_coverage"]["status"], "unknown")
 
-    def test_pads_count_mismatch_not_treated_as_mismatch(self) -> None:
-        """真值可用但计数不等：口径不可比 → unknown，不进 mismatches。"""
-        export = _build_aligned_export(self.tmp)
-        truth = {
-            "padCount": 1,
-            "pads": [{"ref": "X1", "num": "1", "net": "N", "x": 0, "y": 0}],
-        }
-        (export / "pad-truth.json").write_text(
-            json.dumps(truth), encoding="utf-8")
-        code, report = self._run(REPO_ROOT / "fixtures" / "blink", export)
-
-        self.assertEqual(code, 0)
-        self.assertEqual(report["status"], "partial")
-        self.assertEqual(report["mismatches"], [])
-        pads = self._by_check(report)["pads_truth_vs_gerber"]
-        self.assertEqual(pads["status"], "unknown")
-        self.assertIsNotNone(pads["right"]["value"])
-
     def test_netlist_nets_mismatch_entry(self) -> None:
         """网表网络数与工程 nets 数语义可比：不等 → fail 并进 mismatches。"""
         export = _build_aligned_export(self.tmp)
@@ -201,6 +199,7 @@ class TestAlignment(unittest.TestCase):
         checks = self._by_check(report)
         self.assertEqual(checks["eprj3_parse"]["status"], "unknown")
         self.assertEqual(checks["netlist_nets"]["status"], "unknown")
+        self.assertEqual(checks["layers_vs_files"]["status"], "unknown")
         self.assertIn("未找到 .eprj3", checks["eprj3_parse"]["reason"])
 
     def test_report_schema_self_check_reports_errors(self) -> None:
@@ -209,6 +208,150 @@ class TestAlignment(unittest.TestCase):
         errors = alignment.validate_report(bad)
         self.assertTrue(errors)
         self.assertTrue(any("missing" in e for e in errors))
+
+    # ------------------------------------------------------------------ #
+    # pads_truth_vs_gerber 坐标级匹配
+    # ------------------------------------------------------------------ #
+
+    def test_pads_missing_truth_pad_is_fail(self) -> None:
+        """真值焊盘在铜层找不到 flash → fail（缺焊盘），进 mismatches。"""
+        export = _build_aligned_export(self.tmp)
+        truth = {
+            "padCount": 1,
+            "pads": [{"ref": "X1", "num": "1", "net": "N",
+                      "x": 999, "y": 999}],
+        }
+        (export / "pad-truth.json").write_text(
+            json.dumps(truth), encoding="utf-8")
+        code, report = self._run(REPO_ROOT / "fixtures" / "blink", export)
+
+        self.assertEqual(code, 1)
+        self.assertEqual(report["status"], "mismatch")
+        pads = self._by_check(report)["pads_truth_vs_gerber"]
+        self.assertEqual(pads["status"], "fail")
+        self.assertIn("找不到对应 flash", pads["reason"])
+        self.assertTrue(any(m["id"] == "pads_truth_vs_gerber"
+                            for m in report["mismatches"]))
+
+    def test_pads_unclassified_extra_flash_is_fail(self) -> None:
+        """多出的非钻孔 flash 无法归类 → fail（未归类多余 flash）。"""
+        export = _build_aligned_export(self.tmp)
+        flashes, _ = alignment._collect_copper_flashes(export)
+        # 只登记前一半 flash 为真值；剩余组件焊盘 flash 既非钻孔佐证、
+        # 又不对应已配焊盘，必须判未归类。
+        keep = flashes[: len(flashes) // 2]
+        entries = [
+            {"ref": f"U{i + 1}", "num": str(i + 1), "net": "NET",
+             "x": round(f["x"], 4), "y": round(f["y"], 4)}
+            for i, f in enumerate(keep)
+        ]
+        (export / "pad-truth.json").write_text(
+            json.dumps({"lengthUnit": "mm", "padCount": len(entries),
+                        "pads": entries}),
+            encoding="utf-8")
+        _check, is_mismatch = alignment._check_pads_truth_vs_gerber(
+            export, {"actual": len(entries), "declared": len(entries),
+                     "ratio": 1.0, "status": "ok"}, "ok")
+        self.assertEqual(_check["status"], "fail")
+        self.assertTrue(is_mismatch)
+        self.assertIn("未归类", _check["reason"])
+
+    # ------------------------------------------------------------------ #
+    # bom_vs_placement 位号 join
+    # ------------------------------------------------------------------ #
+
+    def test_bom_placement_pass_when_designators_match(self) -> None:
+        """两侧位号集合一致、聚合行数量相符 → pass。"""
+        export = _build_aligned_export(self.tmp)
+        check, is_mismatch = alignment._check_bom_vs_placement(export)
+        self.assertEqual(check["status"], "pass")
+        self.assertFalse(is_mismatch)
+
+    def test_bom_missing_designator_is_fail(self) -> None:
+        """BOM 有、PNP 缺位号 → fail。"""
+        export = _build_aligned_export(self.tmp)
+        _write_bom(export, ["C1", "C2", "C3", "R9"])
+        _write_pnp(export, ["C1", "C2", "C3"])
+        check, is_mismatch = alignment._check_bom_vs_placement(export)
+        self.assertEqual(check["status"], "fail")
+        self.assertTrue(is_mismatch)
+        self.assertIn("R9", check["reason"])
+
+    def test_bom_extra_designator_is_fail(self) -> None:
+        """PNP 有、BOM 多余位号 → fail。"""
+        export = _build_aligned_export(self.tmp)
+        _write_bom(export, ["C1", "C2", "C3"])
+        _write_pnp(export, ["C1", "C2", "C3", "U6"])
+        check, is_mismatch = alignment._check_bom_vs_placement(export)
+        self.assertEqual(check["status"], "fail")
+        self.assertTrue(is_mismatch)
+        self.assertIn("U6", check["reason"])
+
+    def test_bom_aggregate_qty_mismatch_is_fail(self) -> None:
+        """聚合行数量 ≠ 位号数 → fail。"""
+        export = _build_aligned_export(self.tmp)
+        bom = ["No.\tQuantity\tComment\tDesignator\tFootprint\tValue",
+               "1\t3\tC\tC1,C2\tC0805\t100nF"]
+        (export / "bom.csv").write_text("\n".join(bom) + "\n", encoding="utf-8")
+        _write_pnp(export, ["C1", "C2", "C3"])
+        check, _ = alignment._check_bom_vs_placement(export)
+        self.assertEqual(check["status"], "fail")
+        self.assertIn("数量 3", check["reason"])
+
+    def test_bom_missing_pnp_is_unknown(self) -> None:
+        export = _build_aligned_export(self.tmp)
+        (export / "pnp.csv").unlink()
+        check, is_mismatch = alignment._check_bom_vs_placement(export)
+        self.assertEqual(check["status"], "unknown")
+        self.assertFalse(is_mismatch)
+
+    # ------------------------------------------------------------------ #
+    # layers_vs_files 层表映射
+    # ------------------------------------------------------------------ #
+
+    def test_layers_pass_with_eprj3(self) -> None:
+        """工程层表与 Gerber 文件映射一致 → pass。"""
+        export = _build_aligned_export(self.tmp)
+        check, is_mismatch = alignment._check_layers_vs_files(
+            export, REPO_ROOT / "fixtures" / "blink" / "blink.eprj3", None)
+        self.assertEqual(check["status"], "pass")
+        self.assertFalse(is_mismatch)
+
+    def test_layers_unknown_without_eprj3(self) -> None:
+        export = _build_aligned_export(self.tmp)
+        check, is_mismatch = alignment._check_layers_vs_files(
+            export, None, "no-eprj3-index")
+        self.assertEqual(check["status"], "unknown")
+        self.assertFalse(is_mismatch)
+
+    def test_layers_fail_unrecognized_gerber(self) -> None:
+        """Gerber 文件映射不到工程层表 → fail。"""
+        export = _build_aligned_export(self.tmp)
+        (export / "gerber" / "Gerber_CustomLayer.GXX").write_text(
+            "M02*\n", encoding="utf-8")
+        check, is_mismatch = alignment._check_layers_vs_files(
+            export, REPO_ROOT / "fixtures" / "blink" / "blink.eprj3", None)
+        self.assertEqual(check["status"], "fail")
+        self.assertTrue(is_mismatch)
+        self.assertIn("CustomLayer", check["reason"])
+
+    def test_layers_fail_missing_copper(self) -> None:
+        """工程声明的铜层缺导出文件 → fail。"""
+        export = _build_aligned_export(self.tmp)
+        (export / "gerber" / "Gerber_TopLayer.GTL").unlink()
+        check, is_mismatch = alignment._check_layers_vs_files(
+            export, REPO_ROOT / "fixtures" / "blink" / "blink.eprj3", None)
+        self.assertEqual(check["status"], "fail")
+        self.assertTrue(is_mismatch)
+        self.assertIn("TOP", check["reason"])
+
+    def test_classify_gerber_by_name(self) -> None:
+        c = alignment._classify_gerber_by_name
+        self.assertEqual(c("Gerber_TopLayer.GTL"), "TOP")
+        self.assertEqual(c("Gerber_BottomLayer.GBL"), "BOTTOM")
+        self.assertEqual(c("Gerber_InnerLayer1.G1"), "INNER")
+        self.assertEqual(c("Gerber_TopSilkscreenLayer.GTO"), "TOP_SILK")
+        self.assertIsNone(c("Gerber_CustomLayer.GXX"))
 
 
 if __name__ == "__main__":

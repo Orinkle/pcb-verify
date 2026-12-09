@@ -7,11 +7,17 @@
    （WSL / 无客户端时如实记 ``blocked``，有预置包就降级用它，不伪造导出）；
 3. **L0**：``python3 -m kernel.cli`` 出 findings / verdict / run-manifest；
 4. **解释**：``cli.explain`` 只追加 L1 定级与 L2 归因，不改 code / evidence / verdict；
-5. **校验**：``python3 -m agents.validate`` 两道（L1、L2），越权即失败；
+5. **校验**：``python3 -m agents.validate`` 首轮两道（L1、L2）；``--rounds 2|3``
+   时追加复审轮，每轮修订产物落 ``round<k>/`` 子目录，校验器带
+   ``--round k``，复审可开 ``--diff-only --changed-ids``；
 6. **报告**：写 ``report.md`` 与 ``run.json``，口径与 ``cli/pcb_verify.py report`` 一致。
 
 退出码：带 ``--case`` 时 0 = 结果符合 case 期望（含预期的缺陷 / 真值不足）；
 不符或任一步 failed 为 1；不带 ``--case`` 时按 L0 语义 0 / 2 / 3 透传。
+
+多轮审核边界：第 2/3 轮的修订产物由上游 fixer / 复审环节产出；runner 只负责
+校验已经落盘的产物。输入缺失时该轮记 ``skipped`` 并写明原因，不静默通过、
+不伪造成已复审。
 """
 
 from __future__ import annotations
@@ -150,6 +156,31 @@ def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                     encoding="utf-8", newline="\n")
+
+
+def _read_json_list(path: Path) -> Optional[List[Dict[str, Any]]]:
+    """读取 findings JSON 列表；文件缺失 / 损坏 / 非列表时返回 None。"""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, list) else None
+
+
+def _diff_changed_ids(prev: List[Dict[str, Any]],
+                      updated: List[Dict[str, Any]]) -> List[str]:
+    """比对新旧快照，返回字段发生变化的 finding_id 清单（排序去重）。"""
+    prev_by_id = {str(item.get("finding_id")): item for item in prev}
+    changed: List[str] = []
+    for item in updated:
+        fid = str(item.get("finding_id"))
+        before = prev_by_id.get(fid)
+        if json.dumps(item, sort_keys=True, ensure_ascii=False) != json.dumps(
+                before, sort_keys=True, ensure_ascii=False):
+            changed.append(fid)
+    return sorted(set(changed))
 
 
 def gate_status(verdict: Dict[str, Any]) -> str:
@@ -360,7 +391,105 @@ def step_explain(verdict: Dict[str, Any], out: Path, result: RunResult,
     result.steps.append(Step("explain", "ok", note, 0, "l2.json"))
 
 
-def step_validate(out: Path, result: RunResult) -> None:
+def _validate_layer(*, findings: Path, updated: Path, round_no: int, layer: str,
+                    diff_only: bool,
+                    changed_ids: Sequence[str]) -> subprocess.CompletedProcess:
+    """透传 agents.validate 校验一层；复审轮按需带 --diff-only / --changed-ids。"""
+    cmd = [PYTHON, "-m", "agents.validate",
+           "--findings", str(findings), "--updated", str(updated),
+           "--round", str(round_no), f"--{layer}"]
+    if diff_only:
+        cmd += ["--diff-only", "--changed-ids", ",".join(changed_ids)]
+    return _run(cmd, VALIDATE_TIMEOUT)
+
+
+def _validate_review_round(out: Path, result: RunResult, round_no: int, *,
+                           diff_only: bool, changed_ids: str) -> None:
+    """第 2/3 轮复审：校验 ``round<k>/`` 下的修订产物；缺失即 skipped 留痕。"""
+    round_dir = out / f"round{round_no}"
+    l1_path = round_dir / "l1.json"
+    l2_path = round_dir / "l2.json"
+    prev_l1 = (out / "l1.json" if round_no == 2
+               else round_dir.parent / f"round{round_no - 1}" / "l1.json")
+
+    explicit_ids = [x.strip() for x in changed_ids.split(",") if x.strip()]
+    logs: List[str] = []
+    status_detail: List[str] = []
+    ran = False
+    ok = True
+
+    # ---- L1 复审：相对上一轮 L1 快照 ----
+    if not l1_path.is_file():
+        reason = (f"round {round_no} L1 产物缺失："
+                  f"{l1_path.relative_to(out)}（第 2/3 轮修订上游尚未接入，"
+                  "不伪造通过）")
+        logs.append(f"[round{round_no}/L1] skipped：{reason}")
+        status_detail.append("L1 缺失")
+    else:
+        prev_l1_list = _read_json_list(prev_l1) or []
+        updated_l1 = _read_json_list(l1_path) or []
+        ids = explicit_ids or _diff_changed_ids(prev_l1_list, updated_l1)
+        proc = _validate_layer(findings=prev_l1, updated=l1_path,
+                               round_no=round_no, layer="l1",
+                               diff_only=diff_only, changed_ids=ids)
+        ran = True
+        logs.append(
+            f"[round{round_no}/L1] rc={proc.returncode} "
+            f"diff_only={diff_only} changed_ids={','.join(ids) or '—'}\n"
+            f"{proc.stdout}{proc.stderr}")
+        if proc.returncode != 0:
+            ok = False
+            status_detail.append("L1 被拒")
+        else:
+            status_detail.append("L1 通过")
+
+    # ---- L2 复审：相对本轮 L1（缺本轮 L1 时回退上一轮 L1 快照） ----
+    if not l2_path.is_file():
+        reason = (f"round {round_no} L2 产物缺失："
+                  f"{l2_path.relative_to(out)}（第 2/3 轮修订上游尚未接入，"
+                  "不伪造通过）")
+        logs.append(f"[round{round_no}/L2] skipped：{reason}")
+        status_detail.append("L2 缺失")
+    else:
+        prev_l2 = l1_path if l1_path.is_file() else prev_l1
+        prev_l2_list = _read_json_list(prev_l2) or []
+        updated_l2 = _read_json_list(l2_path) or []
+        ids = explicit_ids or _diff_changed_ids(prev_l2_list, updated_l2)
+        proc = _validate_layer(findings=prev_l2, updated=l2_path,
+                               round_no=round_no, layer="l2",
+                               diff_only=diff_only, changed_ids=ids)
+        ran = True
+        logs.append(
+            f"[round{round_no}/L2] rc={proc.returncode} "
+            f"diff_only={diff_only} changed_ids={','.join(ids) or '—'}\n"
+            f"{proc.stdout}{proc.stderr}")
+        if proc.returncode != 0:
+            ok = False
+            status_detail.append("L2 被拒")
+        else:
+            status_detail.append("L2 通过")
+
+    round_dir.mkdir(parents=True, exist_ok=True)
+    (round_dir / "validate.log").write_text("\n".join(logs), encoding="utf-8")
+
+    if not ran:
+        result.steps.append(Step(
+            f"validate-round{round_no}", "skipped",
+            f"round {round_no} 复审输入缺失：" + "；".join(status_detail) +
+            "（修订上游尚未接入）", None,
+            f"round{round_no}/validate.log"))
+        return
+
+    result.steps.append(Step(
+        f"validate-round{round_no}", "ok" if ok else "failed",
+        f"round {round_no} 复审：" + "，".join(status_detail) +
+        ("（diff-only）" if diff_only else ""),
+        0 if ok else 1, f"round{round_no}/validate.log"))
+
+
+def step_validate(out: Path, result: RunResult, *,
+                 rounds: int = 1, diff_only: bool = False,
+                 changed_ids: str = "") -> None:
     l1_path = out / "l1.json"
     l2_path = out / "l2.json"
     logs: List[str] = []
@@ -370,7 +499,7 @@ def step_validate(out: Path, result: RunResult) -> None:
         result.steps.append(Step("validate", "failed", "缺 l1.json"))
         return
 
-    # L1 相对 L0 校验
+    # L1 相对 L0 校验（首轮，口径与历史版本一致）
     proc1 = _run([PYTHON, "-m", "agents.validate",
                   "--findings", str(out / "l0" / "findings.json"),
                   "--updated", str(l1_path), "--round", "1", "--l1"],
@@ -379,7 +508,7 @@ def step_validate(out: Path, result: RunResult) -> None:
     if proc1.returncode != 0:
         ok = False
 
-    # L2 相对 L1 校验
+    # L2 相对 L1 校验（首轮）
     if l2_path.is_file():
         proc2 = _run([PYTHON, "-m", "agents.validate",
                       "--findings", str(l1_path),
@@ -396,6 +525,10 @@ def step_validate(out: Path, result: RunResult) -> None:
         "validate", "ok" if ok else "failed",
         "L1 / L2 越权校验通过" if ok else "校验器拒绝：见 validate.log",
         0 if ok else 1, "validate.log"))
+
+    for round_no in range(2, rounds + 1):
+        _validate_review_round(out, result, round_no,
+                                diff_only=diff_only, changed_ids=changed_ids)
 
 
 def step_report(case: Dict[str, Any], out: Path, result: RunResult,
@@ -503,7 +636,10 @@ def run_case(case: Dict[str, Any], out_dir: Path, *,
              explain_mode: str = "rules",
              provider_name: str = "deepseek",
              model: str = "deepseek-chat-2026-11",
-             export_only: bool = False) -> RunResult:
+             export_only: bool = False,
+             review_rounds: int = 1,
+             diff_only: bool = False,
+             changed_ids: str = "") -> RunResult:
     out_dir.mkdir(parents=True, exist_ok=True)
     result = RunResult(case_id=str(case.get("id") or "adhoc"))
     started_at = _now()
@@ -539,7 +675,8 @@ def run_case(case: Dict[str, Any], out_dir: Path, *,
     if verdict is not None:
         step_explain(verdict, out_dir, result, mode=explain_mode,
                      provider_name=provider_name, model=model)
-        step_validate(out_dir, result)
+        step_validate(out_dir, result, rounds=review_rounds,
+                      diff_only=diff_only, changed_ids=changed_ids)
     else:
         result.steps.append(Step("explain", "skipped", "L0 未出结论，不解释"))
         result.steps.append(Step("validate", "skipped", "无 L1/L2 可校验"))
@@ -563,6 +700,13 @@ def run_case(case: Dict[str, Any], out_dir: Path, *,
         },
         "python": "%d.%d.%d" % sys.version_info[:3],
     }
+    if review_rounds > 1:
+        manifest["review"] = {
+            "rounds": review_rounds,
+            "diff_only": diff_only,
+            "changed_ids": [x.strip() for x in changed_ids.split(",")
+                            if x.strip()],
+        }
     _write_json(out_dir / "run.json", manifest)
     return result
 
@@ -610,6 +754,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="--explain model 时的模型名（必须含版本）")
     ap.add_argument("--export-only", action="store_true",
                     help="只跑 project + export（Windows 原生侧），核验交 WSL 复跑")
+    ap.add_argument("--rounds", type=int, choices=(1, 2, 3), default=1,
+                    help="审核轮数：1 只跑首轮 L1/L2 越权校验（默认，行为不变）；"
+                         "2/3 追加复审轮，每轮修订产物落 round<k>/ 子目录")
+    ap.add_argument("--diff-only", action="store_true",
+                    help="第 2/3 轮复审透传 --diff-only：只审 --changed-ids 列出的 "
+                         "新增/变更 finding；首轮不受影响")
+    ap.add_argument("--changed-ids", default="",
+                    help="diff-only 下允许改动的 finding_id，逗号分隔；"
+                         "缺省时 runner 自动比对上一轮快照算出变更 id 清单")
     args = ap.parse_args(argv)
 
     if args.case:
@@ -640,7 +793,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     out_dir = Path(_abs(args.out))
     result = run_case(case, out_dir, explain_mode=args.explain,
                       provider_name=args.provider, model=args.model,
-                      export_only=args.export_only)
+                      export_only=args.export_only,
+                      review_rounds=args.rounds, diff_only=args.diff_only,
+                      changed_ids=args.changed_ids)
 
     print(f"case: {result.case_id}")
     for step in result.steps:

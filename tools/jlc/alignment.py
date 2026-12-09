@@ -10,8 +10,7 @@
   不是「对齐失败」，不得记 fail。
 - ``alignment_checks``：能对齐或可判定的检查；缺数据记 ``unknown``，真值
   不可用记 ``blocked``。
-- ``mismatches``：仅放「双方都有可信数据且语义口径可比、确实不等」的项；
-  口径不可比（如 BOM 聚合行 vs PNP 逐位号行）一律放 ``unknown``，不进 mismatches。
+- ``mismatches``：仅放「双方都有可信数据且语义口径可比、确实不等」的项。
 
 设计口径：
 
@@ -34,19 +33,30 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from kernel import drill as drill_mod
 from kernel import gerber as gerber_mod
+from kernel import gerber_drill as gerber_drill_mod
 from kernel import package as package_mod
 
 SCHEMA_VERSION = "1.0.0"
 
 # 真值覆盖率下限：实际条数 / 声明 padCount 低于此值判 insufficient。
 TRUTH_COVERAGE_MIN_RATIO = 0.95
+
+# 焊盘坐标匹配容差（mm）。
+# 依据：pad-truth 以 mil（0.1 mil 栅格）登记，Gerber 以 mm 5 位小数导出；
+# 单位换算 + 坐标取整引入的残差 ≤ 约 0.013 mm（0.5 mil 栅格），真导出包实测
+# 最大残差 0.0010 mm。容差取 0.05 mm（≈2 mil）：覆盖换算/取整残差与常规
+# 贴片对位偏差，又远小于最小焊盘间距（0.8 mm 量级），不会把两个不同焊盘互配。
+PAD_MATCH_TOL_MM = 0.05
 
 # 顶层状态 -> 进程退出码。
 _EXIT_BY_STATUS = {
@@ -145,7 +155,7 @@ def _load_eprj3(project: Path) -> Tuple[Optional[Path], Optional[str], Any]:
 
 
 # --------------------------------------------------------------------------- #
-# 各侧计数
+# 各侧计数 / 明细
 # --------------------------------------------------------------------------- #
 
 
@@ -187,6 +197,57 @@ def _gerber_pad_count(export_dir: Path) -> Tuple[int, List[str]]:
         except Exception as exc:  # 单层解析失败不拖垮整包
             notes.append(f"{name}: {type(exc).__name__}: {exc}")
     return total, notes
+
+
+def _collect_copper_flashes(export_dir: Path
+                             ) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """解析铜层全部 flash，返回 (flash 明细, 解析留痕)。
+
+    每条 flash：``x/y``（mm）、``layer``、``aperture``、``source_file``、
+    ``source_line``。
+    """
+    groups = package_mod.discover(str(export_dir))
+    flashes: List[Dict[str, Any]] = []
+    notes: List[str] = []
+    for path in groups.get("gerber", []):
+        name = os.path.basename(path)
+        if not package_mod.classify_copper(path, name):
+            continue
+        try:
+            layer = gerber_mod.parse_gerber_file(path)
+        except Exception as exc:
+            notes.append(f"{name}: {type(exc).__name__}: {exc}")
+            continue
+        for pad in layer.pads:
+            flashes.append({
+                "x": pad.x,
+                "y": pad.y,
+                "layer": layer.name,
+                "aperture": f"{pad.aperture.kind}{tuple(round(v, 4) for v in pad.aperture.params)}",
+                "source_file": name,
+                "source_line": pad.source_line,
+                "polarity": pad.polarity,
+            })
+    return flashes, notes
+
+
+def _collect_drill_hits(export_dir: Path) -> List[Dict[str, Any]]:
+    """解析钻孔命中点（mm），供多余 flash 归类佐证。"""
+    groups = package_mod.discover(str(export_dir))
+    hits: List[Dict[str, Any]] = []
+    for path in groups.get("drill", []):
+        name = os.path.basename(path)
+        try:
+            if gerber_drill_mod.is_gerber_drill_file(path):
+                result = gerber_drill_mod.parse_gerber_drill_file(path)
+            else:
+                result = drill_mod.parse_drill_file(path)
+            for via in result.hits:
+                hits.append({"x": via.x, "y": via.y,
+                             "source_file": name, "plated": via.plated})
+        except Exception:
+            continue
+    return hits
 
 
 def _gerber_file_count(export_dir: Path) -> Tuple[int, int]:
@@ -275,6 +336,36 @@ def _truth_coverage(export_dir: Path
              "status": status}, truth_path, "ok", None)
 
 
+def _load_truth_pads(truth_path: Path) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """读取 pad-truth 明细并换算成 mm。
+
+    返回 ``(entries, error)``；``entries`` 每条含 ``key/ref/num/net/x_mm/y_mm``。
+    """
+    try:
+        data = json.loads(truth_path.read_text(encoding="utf-8", errors="replace"))
+    except Exception as exc:
+        return [], f"{type(exc).__name__}: {exc}"
+    unit = data.get("lengthUnit", "mil")
+    entries: List[Dict[str, Any]] = []
+    seen: set = set()
+    for e in data.get("pads") or []:
+        ref = str(e.get("ref") or "?")
+        num = str(e.get("num") or "?")
+        key = f"{ref}.{num}"
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            x_mm = package_mod.to_mm(float(e["x"]), unit)
+            y_mm = package_mod.to_mm(float(e["y"]), unit)
+        except (KeyError, TypeError, ValueError, package_mod.PackageLoadError):
+            continue
+        entries.append({"key": key, "ref": ref, "num": num,
+                        "net": e.get("net") or "",
+                        "x_mm": x_mm, "y_mm": y_mm})
+    return entries, None
+
+
 # --------------------------------------------------------------------------- #
 # 检查实现
 # --------------------------------------------------------------------------- #
@@ -350,98 +441,416 @@ def _check_netlist_nets(export_dir: Path, doc: Any,
         _side("eprj3", eprj_nets), "fail", reason), True)
 
 
+def _match_pads(truth: List[Dict[str, Any]], flashes: List[Dict[str, Any]],
+                tol: float) -> Tuple[Dict[int, Tuple[int, float]], List[int]]:
+    """真值焊盘 ↔ 铜层 flash 最近邻贪心 1:1 匹配。
+
+    返回 ``(matches, unmatched_truth_idx)``；``matches[truth_idx] = (flash_idx, 距离)``。
+    """
+    pairs: List[Tuple[float, int, int]] = []
+    for ti, t in enumerate(truth):
+        for fi, f in enumerate(flashes):
+            d = math.hypot(t["x_mm"] - f["x"], t["y_mm"] - f["y"])
+            if d <= tol:
+                pairs.append((d, ti, fi))
+    pairs.sort()
+    matches: Dict[int, Tuple[int, float]] = {}
+    used_t: set = set()
+    used_f: set = set()
+    for d, ti, fi in pairs:
+        if ti in used_t or fi in used_f:
+            continue
+        used_t.add(ti)
+        used_f.add(fi)
+        matches[ti] = (fi, d)
+    unmatched = [ti for ti in range(len(truth)) if ti not in matches]
+    return matches, unmatched
+
+
 def _check_pads_truth_vs_gerber(export_dir: Path, coverage: Dict[str, Any],
-                                 truth_state: str,
-                                 detail: Optional[str] = None) -> Dict[str, Any]:
-    """真值侧对照；真值不可用 / 覆盖不足记 blocked，口径不可比记 unknown。"""
+                                truth_state: str,
+                                detail: Optional[str] = None
+                                ) -> Tuple[Dict[str, Any], bool]:
+    """真值焊盘 ↔ 铜层 flash 坐标级匹配；真值不可用 / 覆盖不足记 blocked。"""
     if truth_state == "missing":
-        return _make_check(
+        return (_make_check(
             "pads_truth_vs_gerber", _side("pad-truth", None),
             _side("gerber", None), "unknown",
-            "缺 pad-truth.json，焊盘真值侧缺失。")
+            "缺 pad-truth.json，焊盘真值侧缺失。"), False)
     if truth_state == "parse-error":
-        return _make_check(
+        return (_make_check(
             "pads_truth_vs_gerber", _side("pad-truth", None),
             _side("gerber", None), "blocked",
-            f"pad-truth 不可解析（{detail}），焊盘级真值对照阻断（不计 fail）。")
+            f"pad-truth 不可解析（{detail}），焊盘级真值对照阻断（不计 fail）。"), False)
     if coverage["status"] == "insufficient":
-        return _make_check(
+        return (_make_check(
             "pads_truth_vs_gerber",
             _side("pad-truth actual", coverage["actual"]),
             _side("gerber", None), "blocked",
             f"真值覆盖不足：实际 {coverage['actual']} / 声明 {coverage['declared']} "
             f"= {coverage['ratio']}，低于下限 {TRUTH_COVERAGE_MIN_RATIO}；"
-            "焊盘级对照被阻断，属真值不可用，不是对齐失败。")
-    truth_count = coverage["actual"]
-    gerber_count, notes = _gerber_pad_count(export_dir)
-    if truth_count == gerber_count:
-        reason = f"pad-truth 去重后 {truth_count} 条 vs Gerber 铜层 flash {gerber_count} 个，一致。"
-        status = "pass"
-    else:
-        # 口径不可比：Gerber flash 含多层通孔重复，不据此判 mismatch，交坐标级匹配复核。
-        status = "unknown"
-        reason = (f"pad-truth 去重后 {truth_count} 条 vs Gerber 铜层 flash {gerber_count} 个，"
-                  "计数不等；两侧口径不可比（通孔/贴片焊盘在多层重复 flash，"
-                  "overlay/单面板亦有差异），不判 mismatch，需坐标级匹配复核。")
-    reason += (" 口径提示：真值按唯一 ref.pin 计数，Gerber 按层 flash 计数。")
+            "焊盘级对照被阻断，属真值不可用，不是对齐失败。"), False)
+
+    truth_path = _locate_pad_truth(export_dir)[0]
+    truth, load_err = _load_truth_pads(truth_path)
+    if load_err is not None or not truth:
+        return (_make_check(
+            "pads_truth_vs_gerber", _side("pad-truth", None),
+            _side("gerber", None), "unknown",
+            f"pad-truth 无可用焊盘明细（{load_err or 'pads 为空'}），坐标级对照无法建立。"),
+            False)
+
+    flashes, notes = _collect_copper_flashes(export_dir)
+    if not flashes:
+        reason = "铜层 Gerber 未解析出任何 flash；焊盘坐标对照无法判定。"
+        if notes:
+            reason += " 解析留痕：" + "; ".join(notes)
+        return (_make_check(
+            "pads_truth_vs_gerber", _side("pad-truth", len(truth)),
+            _side("gerber copper flashes", 0), "unknown", reason), False)
+
+    drill_hits = _collect_drill_hits(export_dir)
+    matches, unmatched_truth = _match_pads(truth, flashes, PAD_MATCH_TOL_MM)
+
+    matched_flash: set = {fi for fi, _ in matches.values()}
+    unmatched_flash = [fi for fi in range(len(flashes)) if fi not in matched_flash]
+
+    # 多余 flash 归类：钻孔佐证（过孔/通孔环）→ 已配焊盘的反面对层环 → 未归类。
+    explained: List[Dict[str, Any]] = []
+    unexplained: List[Dict[str, Any]] = []
+    for fi in unmatched_flash:
+        f = flashes[fi]
+        category: Optional[str] = None
+        evidence = ""
+        for h in drill_hits:
+            if math.hypot(f["x"] - h["x"], f["y"] - h["y"]) <= PAD_MATCH_TOL_MM:
+                category = "drill-backed annular ring"
+                evidence = f"钻孔 {h['source_file']}@({h['x']:.3f},{h['y']:.3f})"
+                break
+        if category is None:
+            for ti, (mfi, _d) in matches.items():
+                t = truth[ti]
+                if math.hypot(f["x"] - t["x_mm"], f["y"] - t["y_mm"]) <= PAD_MATCH_TOL_MM:
+                    category = "opposite-layer ring of through-hole pad"
+                    evidence = f"对应真值焊盘 {t['key']}@({t['x_mm']:.3f},{t['y_mm']:.3f})"
+                    break
+        record = {"flash": f, "category": category or "unclassified extra flash",
+                  "evidence": evidence}
+        if category is None:
+            unexplained.append(record)
+        else:
+            explained.append(record)
+
+    fail_reasons: List[str] = []
+    if unmatched_truth:
+        missing = ", ".join(
+            f"{truth[ti]['key']}@({truth[ti]['x_mm']:.3f},{truth[ti]['y_mm']:.3f})"
+            for ti in unmatched_truth)
+        fail_reasons.append(f"真值焊盘在铜层找不到对应 flash：{missing}")
+    if unexplained:
+        extra = ", ".join(
+            f"{r['flash']['source_file']}@({r['flash']['x']:.3f},{r['flash']['y']:.3f})"
+            f"[{r['flash']['aperture']}]" for r in unexplained)
+        fail_reasons.append(f"铜层存在未归类多余 flash：{extra}")
+
+    matched_lines = ", ".join(
+        f"{truth[ti]['key']}←{flashes[fi]['source_file']}:{flashes[fi]['source_line']}"
+        f"(Δ{d:.4f}mm)" for ti, (fi, d) in sorted(matches.items()))
+    expl_lines = ", ".join(
+        f"{r['flash']['source_file']}@({r['flash']['x']:.3f},{r['flash']['y']:.3f})"
+        f"={r['category']}({r['evidence']})" for r in explained)
+
+    parts = [
+        f"真值焊盘 {len(truth)} 条，铜层 flash {len(flashes)} 个；"
+        f"坐标匹配 {len(matches)} 对，未配真值 {len(unmatched_truth)} 条，"
+        f"多余 flash {len(unmatched_flash)} 个（已解释 {len(explained)}，"
+        f"未归类 {len(unexplained)}）。容差 {PAD_MATCH_TOL_MM} mm。",
+    ]
+    if matched_lines:
+        parts.append("匹配：" + matched_lines + "。")
+    if expl_lines:
+        parts.append("已解释多余 flash：" + expl_lines + "。")
     if notes:
-        reason += " 解析留痕：" + "; ".join(notes)
-    return _make_check(
-        "pads_truth_vs_gerber", _side("pad-truth", truth_count),
-        _side("gerber copper flashes", gerber_count), status, reason)
+        parts.append("解析留痕：" + "; ".join(notes))
+
+    if fail_reasons:
+        status = "fail"
+        parts.insert(1, "；".join(fail_reasons) + "。")
+        reason = " ".join(parts)
+        return (_make_check(
+            "pads_truth_vs_gerber", _side("pad-truth", len(truth)),
+            _side("gerber copper flashes", len(flashes)), status, reason), True)
+
+    reason = " ".join(parts)
+    return (_make_check(
+        "pads_truth_vs_gerber", _side("pad-truth", len(truth)),
+        _side("gerber copper flashes", len(flashes)), "pass", reason), False)
 
 
-def _check_bom_vs_placement(export_dir: Path) -> Dict[str, Any]:
-    """BOM / PNP 行口径不可比：两侧都有也只记 unknown，不进 mismatches。"""
+_DESIGNATOR_SPLIT = re.compile(r"[,\s/;]+")
+
+
+def _split_designators(raw: str) -> List[str]:
+    raw = (raw or "").strip().strip('"').strip("'")
+    return [p for p in _DESIGNATOR_SPLIT.split(raw) if p]
+
+
+def _read_csv_rows(path: Path) -> Tuple[List[Dict[str, str]], Optional[str]]:
+    try:
+        sample = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return [], f"读取失败 {type(exc).__name__}: {exc}"
+    if not sample.strip():
+        return [], "文件为空"
+    header = sample.splitlines()[0]
+    delim = "\t" if header.count("\t") >= header.count(",") else ","
+    try:
+        rows = list(csv.DictReader(sample.splitlines(), delimiter=delim))
+    except csv.Error as exc:
+        return [], f"解析失败 {type(exc).__name__}: {exc}"
+    return rows, None
+
+
+def _check_bom_vs_placement(export_dir: Path) -> Tuple[Dict[str, Any], bool]:
+    """BOM / PNP 按位号 join：聚合行展开后比对缺位号 / 多余位号 / 数量不符。"""
     bom_files = _find_csv(export_dir, ("bom",))
     pnp_files = _find_csv(export_dir, ("pnp", "placement"))
     if not bom_files:
-        return _make_check(
+        return (_make_check(
             "bom_vs_placement", _side("bom", None), _side("placement", None),
-            "unknown", "缺 BOM 文件（bom.csv），BOM 侧缺失，不做对照判定。")
+            "unknown", "缺 BOM 文件（bom.csv），BOM 侧缺失，不做对照判定。"), False)
     if not pnp_files:
-        return _make_check(
+        return (_make_check(
             "bom_vs_placement", _side(bom_files[0].name, None),
             _side("placement", None), "unknown",
-            "缺 placement/PNP 文件（pnp.csv），贴装侧缺失。")
+            "缺 placement/PNP 文件（pnp.csv），贴装侧缺失。"), False)
     bom_path, pnp_path = bom_files[0], pnp_files[0]
-    bom_rows = _data_rows(bom_path)
-    pnp_rows = _data_rows(pnp_path)
-    bom_qty = _bom_qty_total(bom_path)
-    reason = (f"BOM 聚合行 {bom_rows} vs PNP 逐位号行 {pnp_rows}；行口径不可比，"
-              "不判 mismatch。")
-    if bom_qty is not None:
-        reason += f" 组件级参考：BOM 数量合计 {bom_qty}，PNP 位号 {pnp_rows}，差异待核。"
-    return _make_check(
-        "bom_vs_placement", _side(bom_path.name, bom_rows),
-        _side(pnp_path.name, pnp_rows), "unknown", reason)
+
+    bom_rows, bom_err = _read_csv_rows(bom_path)
+    pnp_rows, pnp_err = _read_csv_rows(pnp_path)
+    if bom_err is not None:
+        return (_make_check(
+            "bom_vs_placement", _side(bom_path.name, None),
+            _side("placement", None), "unknown",
+            f"BOM 不可解析：{bom_err}；不做对照判定。"), False)
+    if pnp_err is not None:
+        return (_make_check(
+            "bom_vs_placement", _side(bom_path.name, None),
+            _side(pnp_path.name, None), "unknown",
+            f"PNP 不可解析：{pnp_err}；不做对照判定。"), False)
+
+    def _col(row: Dict[str, str], keys: Tuple[str, ...]) -> str:
+        for k in keys:
+            if row.get(k) is not None:
+                return str(row[k])
+        return ""
+
+    bom_desigs: Dict[str, int] = {}
+    qty_mismatch_rows: List[str] = []
+    for row in bom_rows:
+        desig_raw = _col(row, ("Designator", "designator", "位号"))
+        desigs = _split_designators(desig_raw)
+        qty_raw = _col(row, ("Quantity", "quantity", "数量"))
+        try:
+            qty = int(qty_raw.strip()) if qty_raw.strip() else len(desigs)
+        except ValueError:
+            qty = len(desigs)
+        if desigs and qty != len(desigs):
+            qty_mismatch_rows.append(
+                f"{desig_raw or '(空位号)'}: 数量 {qty} ≠ 位号数 {len(desigs)}")
+        for d in desigs:
+            bom_desigs[d] = bom_desigs.get(d, 0) + 1
+
+    pnp_desigs: Dict[str, int] = {}
+    for row in pnp_rows:
+        for d in _split_designators(_col(row, ("Designator", "designator", "位号"))):
+            pnp_desigs[d] = pnp_desigs.get(d, 0) + 1
+
+    if not bom_desigs or not pnp_desigs:
+        return (_make_check(
+            "bom_vs_placement", _side(bom_path.name, len(bom_desigs)),
+            _side(pnp_path.name, len(pnp_desigs)), "unknown",
+            "BOM / PNP 未见位号列，口径不可比，不做对照判定。"), False)
+
+    missing = sorted(set(bom_desigs) - set(pnp_desigs))
+    extra = sorted(set(pnp_desigs) - set(bom_desigs))
+    dup_bom = sorted(d for d, n in bom_desigs.items() if n > 1)
+    dup_pnp = sorted(d for d, n in pnp_desigs.items() if n > 1)
+
+    fail_parts: List[str] = []
+    if missing:
+        fail_parts.append("BOM 有、PNP 缺位号：" + ", ".join(missing))
+    if extra:
+        fail_parts.append("PNP 有、BOM 多余位号：" + ", ".join(extra))
+    if qty_mismatch_rows:
+        fail_parts.append("聚合行数量/位号数不符：" + "; ".join(qty_mismatch_rows))
+    if dup_bom:
+        fail_parts.append("BOM 位号重复：" + ", ".join(dup_bom))
+    if dup_pnp:
+        fail_parts.append("PNP 位号重复：" + ", ".join(dup_pnp))
+
+    reason = (f"BOM 位号 {len(bom_desigs)} 个 vs PNP 位号 {len(pnp_desigs)} 个；"
+              f"缺位号 {len(missing)}，多余位号 {len(extra)}。")
+    if fail_parts:
+        reason += " " + "；".join(fail_parts) + "。"
+        return (_make_check(
+            "bom_vs_placement", _side(bom_path.name, len(bom_desigs)),
+            _side(pnp_path.name, len(pnp_desigs)), "fail", reason), True)
+
+    reason += " 两侧位号集合一致，聚合行数量与位号数相符。"
+    return (_make_check(
+        "bom_vs_placement", _side(bom_path.name, len(bom_desigs)),
+        _side(pnp_path.name, len(pnp_desigs)), "pass", reason), False)
 
 
-def _check_layers_vs_files(export_dir: Path, doc: Any) -> Dict[str, Any]:
-    gerber_count, ff_count = _gerber_file_count(export_dir)
-    eprj_layers: Optional[int] = None
-    if doc is not None:
-        eprj_layers = _counts(doc).get("layers")
-    if ff_count == 0:
-        return _make_check(
-            "layers_vs_files",
-            _side("eprj3 layers", eprj_layers),
-            _side("gerber files", gerber_count), "unknown",
-            f"导出包无 %TF.FileFunction 属性（出现 {ff_count} 次），层身份只能按"
-            "文件名 / G04 注释识别；层数与文件数对照仅作参考，不下结论。")
-    if eprj_layers is None:
-        return _make_check(
+# 工程层表 layerType → Gerber 文件名关键字 / 中文层名。
+_LAYER_FILE_HINTS: Dict[str, Tuple[Tuple[str, ...], str]] = {
+    "TOP": (("toplayer", ".gtl"), "顶层铜箔"),
+    "BOTTOM": (("bottomlayer", ".gbl"), "底层铜箔"),
+    "TOP_SILK": (("topsilkscreen", ".gto"), "顶层丝印"),
+    "BOT_SILK": (("bottomsilkscreen", ".gbo"), "底层丝印"),
+    "TOP_PASTE_MASK": (("toppaste", ".gtp"), "顶层钢网"),
+    "BOT_PASTE_MASK": (("bottompaste", ".gbp"), "底层钢网"),
+    "TOP_SOLDER_MASK": (("topsoldermask", ".gts"), "顶层阻焊"),
+    "BOT_SOLDER_MASK": (("bottomsoldermask", ".gbs"), "底层阻焊"),
+    "OUTLINE": (("boardoutline", ".gko"), "板框"),
+    "DOCUMENT": (("document", ".gdd", ".gdl"), "文档/钻孔图"),
+}
+_COPPER_LAYER_TYPES = {"TOP", "BOTTOM"}
+
+
+def _classify_gerber_by_name(name: str) -> Optional[str]:
+    low = name.lower()
+    for ltype, (kws, _) in _LAYER_FILE_HINTS.items():
+        if any(k in low for k in kws):
+            return ltype
+    if "innerlayer" in low or re.search(r"\.g\d$", low):
+        return "INNER"
+    return None
+
+
+def _load_eprj3_layer_table(eprj_path: Path) -> List[Dict[str, str]]:
+    """从工程 ``pcb/**/*.epcb2`` 的 ``LAYER`` 记录读取层表。
+
+    返回 ``[{layer_type, layer_name, source}]``；无工程 / 无层表返回 []。
+    """
+    root = eprj_path.parent if eprj_path.is_file() else eprj_path
+    pcb_dir = root / "pcb"
+    if not pcb_dir.is_dir():
+        return []
+    layers: List[Dict[str, str]] = []
+    for doc in sorted(pcb_dir.rglob("*.epcb2")):
+        try:
+            text = doc.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            parts = line.split("||")
+            if not parts or not parts[0].strip():
+                continue
+            try:
+                header = json.loads(parts[0])
+            except json.JSONDecodeError:
+                continue
+            if header.get("type") != "LAYER":
+                continue
+            body: Dict[str, Any] = {}
+            if len(parts) > 1:
+                try:
+                    body = json.loads(parts[1].rstrip("|"))
+                except json.JSONDecodeError:
+                    body = {}
+            ltype = str(body.get("layerType") or "")
+            if not ltype:
+                continue
+            layers.append({"layer_type": ltype,
+                           "layer_name": str(body.get("layerName") or ""),
+                           "source": doc.name})
+    return layers
+
+
+def _check_layers_vs_files(export_dir: Path, eprj_path: Optional[Path],
+                           eprj_error: Optional[str]) -> Tuple[Dict[str, Any], bool]:
+    groups = package_mod.discover(str(export_dir))
+    gerber_files = [Path(p) for p in groups.get("gerber", [])]
+
+    if eprj_path is None:
+        return (_make_check(
             "layers_vs_files", _side("eprj3 layers", None),
-            _side("gerber files", gerber_count), "unknown",
-            "无可用工程层数（.eprj3 缺失或未含 layers 计数），缺对照侧。")
-    status = "pass" if eprj_layers == gerber_count else "fail"
-    reason = (f"工程层数 {eprj_layers} vs Gerber 文件数 {gerber_count}"
-              f"（含 {ff_count} 处 FileFunction）；"
-              + ("一致。" if status == "pass" else "不一致（注意 Gerber 含阻焊/"
-                 "丝印/钢网等辅助层，文件数天然多于铜层数）。"))
-    return _make_check(
-        "layers_vs_files", _side("eprj3 layers", eprj_layers),
-        _side("gerber files", gerber_count), status, reason)
+            _side("gerber files", len(gerber_files)), "unknown",
+            "无 .eprj3 工程索引，层身份映射无法建立；不能按文件名臆断铜层 / 辅助层身份。"),
+            False)
+    if eprj_error is not None and "module-unavailable" not in eprj_error:
+        return (_make_check(
+            "layers_vs_files", _side("eprj3 layers", None),
+            _side("gerber files", len(gerber_files)), "blocked",
+            f".eprj3 解析失败：{eprj_error}"), False)
+
+    layer_table = _load_eprj3_layer_table(eprj_path)
+    if not layer_table:
+        return (_make_check(
+            "layers_vs_files", _side("eprj3 layers", None),
+            _side("gerber files", len(gerber_files)), "unknown",
+            "工程内未见 LAYER 层表记录，层身份无法对照。"), False)
+
+    declared: Dict[str, str] = {}
+    for rec in layer_table:
+        declared.setdefault(rec["layer_type"], rec["layer_name"])
+
+    actual: List[Dict[str, str]] = []
+    unknown_files: List[str] = []
+    for p in gerber_files:
+        name = p.name
+        ltype = _classify_gerber_by_name(name)
+        if ltype is None:
+            unknown_files.append(name)
+        actual.append({"file": name, "layer_type": ltype or "UNKNOWN"})
+
+    missing_declared: List[str] = []
+    missing_aux: List[str] = []
+    for ltype, lname in declared.items():
+        if ltype in ("MULTI",) or ltype.startswith("TOP_ASSEMBLY") \
+                or ltype.startswith("BOT_ASSEMBLY") or ltype == "MECHANICAL" \
+                or ltype.startswith("COMPONENT") or ltype.startswith("PIN_"):
+            continue  # 装配 / 机械 / 元件标记层不产出 Gerber
+        kws = _LAYER_FILE_HINTS.get(ltype, (None,))[0]
+        if ltype == "INNER" or ltype.startswith("INNER"):
+            kws = ("innerlayer", ".g1", ".g2", ".g3", ".g4")
+        if kws is None:
+            continue
+        hit = next((a["file"] for a in actual
+                    if any(k in a["file"].lower() for k in kws)), None)
+        if hit is None:
+            label = f"{ltype}({lname})"
+            if ltype in _COPPER_LAYER_TYPES or ltype == "INNER" \
+                    or ltype.startswith("INNER"):
+                missing_declared.append(label)
+            else:
+                missing_aux.append(label)
+
+    fail_parts: List[str] = []
+    if unknown_files:
+        fail_parts.append("Gerber 文件无法映射到工程层表：" + ", ".join(unknown_files))
+    if missing_declared:
+        fail_parts.append("工程声明的铜层缺导出文件：" + ", ".join(missing_declared))
+
+    mapping = "; ".join(
+        f"{a['file']}→{a['layer_type']}" for a in actual)
+    parts = [f"工程层表 {len(declared)} 类，Gerber 文件 {len(actual)} 个。"]
+    if mapping:
+        parts.append("映射：" + mapping + "。")
+    if missing_aux:
+        parts.append("辅助层未导出：" + ", ".join(missing_aux) + "。")
+
+    if fail_parts:
+        parts.insert(1, "；".join(fail_parts) + "。")
+        return (_make_check(
+            "layers_vs_files", _side("eprj3 layers", len(declared)),
+            _side("gerber files", len(actual)), "fail", " ".join(parts)), True)
+
+    return (_make_check(
+        "layers_vs_files", _side("eprj3 layers", len(declared)),
+        _side("gerber files", len(actual)), "pass", " ".join(parts)), False)
 
 
 def _check_required_files(export_dir: Path) -> Tuple[Dict[str, Any], bool]:
@@ -535,8 +944,8 @@ def check(project: Path, export_dir: Path,
 
     if not export_dir.is_dir():
         blocked_check = _make_check(
-            "required_files", _side("export_dir", None),
-            _side("exists", 0), "fail", f"导出目录不存在：{export_dir}")
+            "required_files", _side("export_dir", None), _side("exists", 0), "fail",
+            f"导出目录不存在：{export_dir}")
         return {
             "schema_version": SCHEMA_VERSION,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -557,6 +966,12 @@ def check(project: Path, export_dir: Path,
     coverage, _truth_path, truth_state, truth_detail = _truth_coverage(export_dir)
 
     netlist_check, netlist_mismatch = _check_netlist_nets(export_dir, doc, eprj_error)
+    pads_check, pads_mismatch = _check_pads_truth_vs_gerber(
+        export_dir, coverage, truth_state, truth_detail)
+    bom_check, bom_mismatch = _check_bom_vs_placement(export_dir)
+    layers_check, layers_mismatch = _check_layers_vs_files(
+        export_dir, eprj_path, eprj_error)
+
     checks: List[Dict[str, Any]] = [
         _check_eprj3_parse(project, eprj_path, eprj_error, doc),
         netlist_check,
@@ -564,23 +979,29 @@ def check(project: Path, export_dir: Path,
             "netlist_vs_gerber_nets",
             _side("netlist", None), _side("gerber", None), "unknown",
             "RS-274X 无网络语义：Gerber 只记录光圈 / 坐标 / 走线几何，不含网络名"
-            "归属，不能由焊盘数推导网络数；网络对照须用网表或工程文件。"),
-        _check_pads_truth_vs_gerber(export_dir, coverage, truth_state, truth_detail),
-        _check_bom_vs_placement(export_dir),
-        _check_layers_vs_files(export_dir, doc),
+            "归属，也不能由焊盘数或光圈尺寸反推网络数；网络对照须用网表或工程"
+            "PAD_NET 记录。"),
+        pads_check,
+        bom_check,
+        layers_check,
     ]
     required_check, required_ok = _check_required_files(export_dir)
     checks.append(required_check)
     checks.append(_check_sha256_stability(export_dir))
 
     mismatches: List[Dict[str, Any]] = []
-    if netlist_mismatch:
-        mismatches.append({
-            "id": "netlist_nets",
-            "left": netlist_check["left"],
-            "right": netlist_check["right"],
-            "reason": netlist_check["reason"],
-        })
+    for check_item, is_mismatch in (
+            (netlist_check, netlist_mismatch),
+            (pads_check, pads_mismatch),
+            (bom_check, bom_mismatch),
+            (layers_check, layers_mismatch)):
+        if is_mismatch:
+            mismatches.append({
+                "id": check_item["id"],
+                "left": check_item["left"],
+                "right": check_item["right"],
+                "reason": check_item["reason"],
+            })
 
     status = _classify_status(required_ok, truth_state, coverage["status"],
                                mismatches, checks)
