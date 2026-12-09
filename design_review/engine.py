@@ -18,6 +18,13 @@ from kernel import gerber as gerber_mod
 from kernel.package import load_netlist, load_package, to_mm
 
 from design_review import checks
+from design_review import checks_power_clock, checks_prot_thermal_test
+
+# handler 注册表按域合并：checks.py 为 DFM/CLK-01 域，另两个模块由并行包独占写入。
+# 合并顺序保证后注册的同名 handler 覆盖占位实现。
+_HANDLERS: Dict[str, Any] = dict(checks.HANDLERS)
+_HANDLERS.update(checks_power_clock.HANDLERS)
+_HANDLERS.update(checks_prot_thermal_test.HANDLERS)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RULES_PATH = Path(__file__).resolve().parent / "rules.json"
@@ -235,7 +242,7 @@ def dispatch(ctx: ReviewContext) -> Tuple[List[Dict[str, Any]], List[Dict[str, A
                 f"缺少必需输入: {', '.join(missing)}"))
             continue
 
-        handler = checks.HANDLERS.get(rule["check"])
+        handler = _HANDLERS.get(rule["check"])
         if handler is None:
             other += 1
             skipped.append(_skipped_entry(
