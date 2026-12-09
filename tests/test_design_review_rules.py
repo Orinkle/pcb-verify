@@ -182,6 +182,8 @@ class TestDfm01AnnularRing(unittest.TestCase):
             _flash(10, 5.0, 5.0),
         )
         pkg.add_drill(_drill_text([(5.0, 5.0)], tool_dia=0.6))
+        # 元件引脚开窗居中于孔：可靠 THT 信号（过孔通常盖油不开窗）。
+        pkg.add_mask([(10, "C", "0.5")], _flash(10, 5.0, 5.0))
         return pkg
 
     def test_negative_small_ring_is_blocker(self) -> None:

@@ -12,13 +12,17 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 from kernel.geometry import (
     aperture_max_radius,
     distance_point_segment,
     point_in_polygon,
+    segments_contact,
+    SpatialGrid,
 )
+from kernel.model import POLARITY_DARK
 
 # ---------------------------------------------------------------------------
 # 常量
@@ -30,6 +34,15 @@ COMPARE_EPS_MM = 0.01
 
 # 焊盘与钻孔吸附上限（mm）：超过该距离视为未命中同一焊盘。
 _PAD_MATCH_TOL_MM = 1.0
+
+# 钻孔坐标与元件引脚 / 阻焊开窗的吸附容差（mm）。
+_PIN_MATCH_TOL_MM = 0.15
+
+# 钻孔文件名中标识过孔的关键字（大小写不敏感）。
+_VIA_FILE_RE = re.compile(r"via", re.IGNORECASE)
+
+# 线距连通簇判定：端点吸附 / 走线相接容差（mm），与 kernel.connectivity 默认对齐。
+_CLUSTER_SNAP_MM = 0.02
 
 
 # ---------------------------------------------------------------------------
@@ -117,52 +130,180 @@ def _nearest_copper_pad(ctx: Any, x: float, y: float) -> Optional[Any]:
 # ---------------------------------------------------------------------------
 
 
+def _drill_key(drill: Any) -> Tuple[float, float, float, bool]:
+    """钻孔去重键：坐标 + 孔径 + 镀覆属性。"""
+    return (round(drill.x, 4), round(drill.y, 4),
+            round(drill.diameter, 4), drill.plated)
+
+
+def _collect_via_keys(ctx: Any) -> set:
+    """坐标出现在文件名含 ``via`` 的钻孔文件中的孔键集合。"""
+    keys: set = set()
+    for drill in ctx.package.drills:
+        if _VIA_FILE_RE.search(drill.source_file or ""):
+            keys.add(_drill_key(drill))
+    return keys
+
+
+def _collect_mask_points(ctx: Any) -> List[Tuple[float, float]]:
+    """外层阻焊开窗中心坐标（元件引脚开窗 / 过孔盖油区分信号）。"""
+    pts: List[Tuple[float, float]] = []
+    for layer in ctx.mask_layers:
+        for pad in layer.pads:
+            pts.append((pad.x, pad.y))
+    return pts
+
+
+def _collect_placement_points(ctx: Any) -> List[Tuple[float, float, Optional[str]]]:
+    """装配坐标（refdes, x, y）；坐标缺失的行跳过。"""
+    pts: List[Tuple[float, float, Optional[str]]] = []
+    for row in getattr(ctx, "placement", []) or []:
+        x, y = row.get("x_mm"), row.get("y_mm")
+        if x is None or y is None:
+            continue
+        pts.append((float(x), float(y), row.get("refdes")))
+    return pts
+
+
+def _classify_drill(
+    drill: Any,
+    via_keys: set,
+    mask_pts: List[Tuple[float, float]],
+    placement_pts: List[Tuple[float, float, Optional[str]]],
+) -> Tuple[str, str]:
+    """区分元件孔(tht) / 过孔(via) / 非金属化(npth) / 待定(undetermined)。
+
+    判据按可靠性排序，任一可靠信号命中即定性；信号不足时落
+    ``undetermined``，不默认按元件孔（PTH）套用 0.18 mm 限值。
+    """
+    if not drill.plated:
+        return "npth", "钻孔文件标记 NON_PLATED / NPTH（非金属化孔）"
+    if _VIA_FILE_RE.search(drill.source_file or "") or _drill_key(drill) in via_keys:
+        return "via", "孔位属于过孔钻孔文件（文件名含 via），或坐标同时出现在 via 钻孔文件"
+    for px, py, ref in placement_pts:
+        if math.hypot(px - drill.x, py - drill.y) <= _PIN_MATCH_TOL_MM:
+            return "tht", f"坐标匹配装配引脚 {ref or '?'}（元件孔）"
+    for mx, my in mask_pts:
+        if math.hypot(mx - drill.x, my - drill.y) <= _PIN_MATCH_TOL_MM:
+            return "tht", "外层阻焊开窗居中于孔（元件引脚盘特征；过孔通常盖油不开窗）"
+    return "undetermined", "缺网表 / 装配坐标 / 阻焊开窗等可靠信号，无法区分元件孔与过孔"
+
+
 def check_annular_ring(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """PTH/NPTH 孔环 = (焊盘外径 − 钻孔直径) / 2，对照 profile 下限。"""
+    """孔环 = (焊盘外径 − 钻孔直径) / 2，按孔型对照对应 profile 限值。
+
+    口径：
+    - ``npth``：对照 ``min_npth_ring_mm``；无铜盘的机械孔不构成孔环违规。
+    - ``tht``（元件孔）：对照 ``min_annular_ring_mm``；低于推荐值
+      ``recommended_annular_ring_mm`` 仅记 advisory note，不升 blocker。
+    - ``via``：profile 无 via 环限值字段，不套用 PTH 限值，记 unknown。
+    - ``undetermined``：可靠信号不足，记 unknown，不默认 blocker。
+    """
     cap = ctx.capabilities
-    lim_plated = cap.get("min_annular_ring_mm")
+    lim_tht = cap.get("min_annular_ring_mm")
     lim_npth = cap.get("min_npth_ring_mm")
-    if lim_plated is None and lim_npth is None:
-        ctx.record_unknown(rule, "profile 未公布 PTH/NPTH 孔环下限（min_annular_ring_mm / min_npth_ring_mm 为 null）")
-        return []
+    recommended = cap.get("recommended_annular_ring_mm")
+
+    via_keys = _collect_via_keys(ctx)
+    mask_pts = _collect_mask_points(ctx)
+    placement_pts = _collect_placement_points(ctx)
 
     findings: List[Dict[str, Any]] = []
-    seen = set()
+    seen: set = set()
+    unknown_bits: List[str] = []
+    has_via = has_undetermined = False
+
     for drill in ctx.package.drills:
-        key = (round(drill.x, 4), round(drill.y, 4),
-               round(drill.diameter, 4), drill.plated)
+        key = _drill_key(drill)
         if key in seen:
             continue
         seen.add(key)
 
-        pad = _nearest_copper_pad(ctx, drill.x, drill.y)
-        if pad is None:
-            continue
-        pad_dia = _pad_effective_diameter(pad)
-        if pad_dia is None:
-            continue
-        ring = (pad_dia - drill.diameter) / 2.0
+        cls, reason = _classify_drill(drill, via_keys, mask_pts, placement_pts)
+        if cls == "via":
+            has_via = True
+        elif cls == "undetermined":
+            has_undetermined = True
 
-        limit = lim_npth if not drill.plated else lim_plated
-        if limit is None:
+        pad = _nearest_copper_pad(ctx, drill.x, drill.y)
+        pad_dia = _pad_effective_diameter(pad) if pad is not None else None
+        ring = ((pad_dia - drill.diameter) / 2.0) if pad_dia is not None else None
+
+        if cls == "npth":
+            if lim_npth is None:
+                unknown_bits.append("NPTH 孔环下限 min_npth_ring_mm 为 null")
+                continue
+            if ring is None:
+                continue  # 机械孔无铜盘：不构成孔环违规
+            if ring < lim_npth - COMPARE_EPS_MM:
+                findings.append(_build_finding(
+                    rule,
+                    observed=f"NPTH 孔环 {ring:.3f} mm（焊盘 {pad_dia:.3f} mm − 钻孔 {drill.diameter:.3f} mm）",
+                    expected=f"≥ {lim_npth} mm（{ctx.profile_label}，NPTH）",
+                    evidence={
+                        "files": [f for f in (drill.source_file, pad.source_file) if f],
+                        "coordinates_mm": [[round(drill.x, 4), round(drill.y, 4)]],
+                        "metric": "annular_ring_mm",
+                        "value": round(ring, 4),
+                        "limit": lim_npth,
+                        "hole_class": cls,
+                        "classification_reason": reason,
+                    },
+                    suggestion="加大 NPTH 焊盘外径或确认该孔应为非金属化固定孔；"
+                               "无铜盘的机械孔不需孔环。",
+                    layer=pad.layer if pad else None,
+                    confidence=0.9,
+                ))
             continue
-        if ring < limit - COMPARE_EPS_MM:
+
+        if cls == "via":
+            # profile 无 via 环限值字段：不套用 PTH 0.18 mm，该子集记 unknown。
+            continue
+
+        if cls == "undetermined":
+            continue
+
+        # tht 元件孔
+        if lim_tht is None:
+            unknown_bits.append("元件孔（PTH）孔环下限 min_annular_ring_mm 为 null")
+            continue
+        if ring is None:
+            continue
+        if ring < lim_tht - COMPARE_EPS_MM:
             findings.append(_build_finding(
                 rule,
-                observed=f"孔环 {ring:.3f} mm（焊盘 {pad_dia:.3f} mm − 钻孔 {drill.diameter:.3f} mm）",
-                expected=f"≥ {limit} mm（{ctx.profile_label}）",
+                observed=f"元件孔孔环 {ring:.3f} mm（焊盘 {pad_dia:.3f} mm − 钻孔 {drill.diameter:.3f} mm）",
+                expected=f"≥ {lim_tht} mm（{ctx.profile_label}，PTH 元件孔）",
                 evidence={
                     "files": [f for f in (drill.source_file, pad.source_file) if f],
                     "coordinates_mm": [[round(drill.x, 4), round(drill.y, 4)]],
                     "metric": "annular_ring_mm",
                     "value": round(ring, 4),
-                    "limit": limit,
+                    "limit": lim_tht,
+                    "hole_class": cls,
+                    "classification_reason": reason,
                 },
-                suggestion="加大对应焊盘外径或减小钻孔直径，使孔环达到板厂最小要求；"
-                           "若为 via-in-pad，按板厂填孔/盖油工艺复核。",
+                suggestion="加大对应元件孔焊盘外径或减小钻孔直径，使孔环达到板厂最小要求；"
+                           "若为 via-in-pad，按板厂填孔 / 盖油工艺复核。",
                 layer=pad.layer,
                 confidence=0.9,
             ))
+        elif recommended is not None and ring < recommended - COMPARE_EPS_MM:
+            ctx.add_note(
+                f"DFM-01: 元件孔 ({drill.x:.3f}, {drill.y:.3f}) 孔环 {ring:.3f} mm "
+                f"低于推荐值 {recommended} mm（未达 blocker）。"
+            )
+
+    if has_via:
+        unknown_bits.append(
+            "profile 缺 via 环限值字段（如 min_via_ring_mm）；过孔环不套用 PTH 限值，"
+            "该子集记 unknown")
+    if has_undetermined:
+        unknown_bits.append(
+            "存在无法可靠区分元件孔 / 过孔的孔位（缺网表 / 装配坐标 / 阻焊开窗信号），"
+            "记 unknown，不默认 blocker")
+    if unknown_bits:
+        ctx.record_unknown(rule, "；".join(unknown_bits))
     return findings
 
 
@@ -171,11 +312,130 @@ def check_annular_ring(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
-def check_trace_width_space(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """线宽低于 profile 最小值。
+def _copper_features(layer: Any) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """提取一层的深色铜焊盘 / 走线，附带半径 / 半线宽；CLEAR 极性跳过。"""
+    pads: List[Dict[str, Any]] = []
+    tracks: List[Dict[str, Any]] = []
+    for i, pad in enumerate(layer.pads):
+        if pad.polarity != POLARITY_DARK:
+            continue
+        dia = _pad_effective_diameter(pad)
+        if dia is None:
+            continue
+        pads.append({"id": f"P{i}", "x": pad.x, "y": pad.y, "r": dia / 2.0,
+                     "source": pad.source_file})
+    for j, tr in enumerate(layer.tracks):
+        if tr.polarity != POLARITY_DARK:
+            continue
+        tracks.append({"id": f"T{j}", "a": tr.start, "b": tr.end,
+                       "hw": tr.width / 2.0, "source": tr.source_file})
+    return pads, tracks
 
-    线距（clearance）需做铜外形两两布尔间距，几何成本高；本版不做点列/线段
-    启发式估算，避免把共端点相连走线误判为间距违规。线距项记 partial note。
+
+def _build_cluster_parent(pads: List[Dict[str, Any]],
+                          tracks: List[Dict[str, Any]]) -> Dict[str, str]:
+    """同层几何连通簇：端点吸附焊盘、走线相接即并入同一簇。
+
+    无网表坐标时，连通簇作为「同网」代理：同簇铜特征不参与线距比较。
+    """
+    parent: Dict[str, str] = {}
+
+    def find(n: str) -> str:
+        parent.setdefault(n, n)
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    for p in pads:
+        parent[p["id"]] = p["id"]
+    for t in tracks:
+        parent[t["id"]] = t["id"]
+
+    pad_grid = SpatialGrid(cell_size=max(_CLUSTER_SNAP_MM, 0.5))
+    for p in pads:
+        pad_grid.insert_point(p["id"], (p["x"], p["y"]))
+
+    by_pad = {p["id"]: p for p in pads}
+    for t in tracks:
+        for pt in (t["a"], t["b"]):
+            for pid in pad_grid.query_point(pt, _CLUSTER_SNAP_MM + 1.0):
+                p = by_pad[pid]
+                if math.hypot(p["x"] - pt[0], p["y"] - pt[1]) <= (
+                        _CLUSTER_SNAP_MM + p["r"] + t["hw"]):
+                    union(t["id"], pid)
+
+    trk_grid = SpatialGrid(cell_size=max(_CLUSTER_SNAP_MM, 0.5))
+    for t in tracks:
+        trk_grid.insert_segment(t["id"], t["a"], t["b"])
+    by_trk = {t["id"]: t for t in tracks}
+
+    # 走线压焊盘本体（扇出 / 引脚盘中走线）：段身落入焊盘半径范围即并入同簇。
+    for p in pads:
+        for tid in trk_grid.query_point((p["x"], p["y"]), p["r"] + 1.0):
+            t = by_trk[tid]
+            if distance_point_segment((p["x"], p["y"]), t["a"], t["b"]) <= (
+                    _CLUSTER_SNAP_MM + p["r"] + t["hw"]):
+                union(p["id"], tid)
+
+    seen: set = set()
+    for t in tracks:
+        for oid in trk_grid.query_segment(t["a"], t["b"], _CLUSTER_SNAP_MM + 1.0):
+            if oid == t["id"]:
+                continue
+            pair = tuple(sorted((t["id"], oid)))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            o = by_trk[oid]
+            if segments_contact(t["a"], t["b"], o["a"], o["b"], _CLUSTER_SNAP_MM):
+                union(t["id"], oid)
+    return parent
+
+
+def _same_cluster(parent: Dict[str, str], a: str, b: str) -> bool:
+    def find(n: str) -> str:
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+    return find(a) == find(b)
+
+
+def _pad_pad_clearance(p: Dict[str, Any], q: Dict[str, Any]) -> float:
+    return math.hypot(p["x"] - q["x"], p["y"] - q["y"]) - p["r"] - q["r"]
+
+
+def _pad_track_clearance(p: Dict[str, Any], t: Dict[str, Any]) -> float:
+    return distance_point_segment((p["x"], p["y"]), t["a"], t["b"]) - p["r"] - t["hw"]
+
+
+def _track_track_clearance(t1: Dict[str, Any], t2: Dict[str, Any]) -> float:
+    if segments_contact(t1["a"], t1["b"], t2["a"], t2["b"], 0.0):
+        return 0.0
+    d = min(
+        distance_point_segment(t1["a"], t2["a"], t2["b"]),
+        distance_point_segment(t1["b"], t2["a"], t2["b"]),
+        distance_point_segment(t2["a"], t1["a"], t1["b"]),
+        distance_point_segment(t2["b"], t1["a"], t1["b"]),
+    )
+    return d - t1["hw"] - t2["hw"]
+
+
+def check_trace_width_space(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """线宽低于 profile 最小值；线距比较同层不同连通簇铜特征的最小间距。
+
+    线距口径：
+    - 仅比较同一铜层、不同连通簇（无网表坐标时的同网代理）的深色铜特征；
+      同簇 / 共端点相连走线不算间距违规。
+    - 网格分桶 + 邻近查询，避免 O(n²) 全量两两比较。
+    - profile 无 ``min_space_mm`` 时线距子集记 unknown；区域铜皮（pour）
+      外形未纳入布尔比较，留 note 说明未闭环子集。
     """
     cap = ctx.capabilities
     min_width = cap.get("min_trace_mm")
@@ -186,9 +446,12 @@ def check_trace_width_space(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, An
 
     findings: List[Dict[str, Any]] = []
 
+    # ---- 线宽子集 ----
     if min_width is not None:
         for layer in ctx.package.layers.values():
             for track in layer.tracks:
+                if track.polarity != POLARITY_DARK:
+                    continue
                 if track.width < min_width - COMPARE_EPS_MM:
                     findings.append(_build_finding(
                         rule,
@@ -209,9 +472,96 @@ def check_trace_width_space(ctx: Any, rule: Dict[str, Any]) -> List[Dict[str, An
                         confidence=0.9,
                     ))
 
-    if min_space is not None:
-        ctx.add_note("DFM-02: 线距（clearance）本版未做几何复核（需铜外形间距布尔计算）；"
-                     "该子集记 partial，结论不闭环。")
+    # ---- 线距子集 ----
+    if min_space is None:
+        ctx.record_unknown(rule, "profile 未公布线距下限 min_space_mm 为 null；线距子集记 unknown")
+        return findings
+
+    query_radius = min_space + 1.0
+    for layer in ctx.package.layers.values():
+        pads, tracks = _copper_features(layer)
+        if not pads and not tracks:
+            continue
+        by_id = {f["id"]: f for f in pads + tracks}
+        parent = _build_cluster_parent(pads, tracks)
+
+        pad_grid = SpatialGrid(cell_size=max(min_space, 0.5))
+        for p in pads:
+            pad_grid.insert_point(p["id"], (p["x"], p["y"]))
+        trk_grid = SpatialGrid(cell_size=max(min_space, 0.5))
+        for t in tracks:
+            trk_grid.insert_segment(t["id"], t["a"], t["b"])
+
+        reported: set = set()
+
+        def _emit(fid1: str, fid2: str, clearance: float,
+                  coords: List[List[float]], kind: str) -> None:
+            pair = tuple(sorted((fid1, fid2)))
+            if pair in reported:
+                return
+            if _same_cluster(parent, fid1, fid2):
+                return
+            # 物理重叠（clearance < 0）：几何上属于相连铜，真短路归网表短路检查，
+            # 纯几何线距子集不据此阻断。
+            if clearance < 0.0:
+                return
+            reported.add(pair)
+            f1, f2 = by_id[fid1], by_id[fid2]
+            findings.append(_build_finding(
+                rule,
+                observed=f"{kind} 间距 {clearance:.3f} mm",
+                expected=f"≥ {min_space} mm（{ctx.profile_label}，线距）",
+                evidence={
+                    "files": [f for f in (f1.get("source"), f2.get("source")) if f],
+                    "coordinates_mm": coords,
+                    "metric": "trace_clearance_mm",
+                    "value": round(clearance, 4),
+                    "limit": min_space,
+                },
+                suggestion="拉开相邻不同网络铜特征的间距；若两端本应相连，复核是否存在短接 / 孤岛。",
+                layer=layer.name,
+                confidence=0.85,
+            ))
+
+        # 焊盘 ↔ 焊盘
+        for p in pads:
+            for qid in pad_grid.query_point((p["x"], p["y"]), query_radius):
+                if qid == p["id"]:
+                    continue
+                q = by_id[qid]
+                cl = _pad_pad_clearance(p, q)
+                if cl < min_space - COMPARE_EPS_MM:
+                    _emit(p["id"], qid, cl, [
+                        [round(p["x"], 4), round(p["y"], 4)],
+                        [round(q["x"], 4), round(q["y"], 4)],
+                    ], "焊盘-焊盘")
+
+        # 焊盘 ↔ 走线
+        for p in pads:
+            for tid in trk_grid.query_point((p["x"], p["y"]), query_radius):
+                t = by_id[tid]
+                cl = _pad_track_clearance(p, t)
+                if cl < min_space - COMPARE_EPS_MM:
+                    _emit(p["id"], tid, cl, [
+                        [round(p["x"], 4), round(p["y"], 4)],
+                        [round(t["a"][0], 4), round(t["a"][1], 4)],
+                    ], "焊盘-走线")
+
+        # 走线 ↔ 走线
+        for t in tracks:
+            for oid in trk_grid.query_segment(t["a"], t["b"], query_radius):
+                if oid == t["id"]:
+                    continue
+                o = by_id[oid]
+                cl = _track_track_clearance(t, o)
+                if cl < min_space - COMPARE_EPS_MM:
+                    _emit(t["id"], oid, cl, [
+                        [round(t["a"][0], 4), round(t["a"][1], 4)],
+                        [round(o["a"][0], 4), round(o["a"][1], 4)],
+                    ], "走线-走线")
+
+    ctx.add_note("DFM-02: 区域铜皮（G36/G37 铺铜）外形未纳入线距布尔比较；"
+                 "铺铜与相邻铜特征的间距子集本版未闭环。")
     return findings
 
 
