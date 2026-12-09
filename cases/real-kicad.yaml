@@ -1,0 +1,20 @@
+# real-kicad：第二组真实配对（工程 + 由它导出的生产包）。
+#
+# 工程：官方 easyeda/kicad-to-easyeda-eprj3 转换器把自带 KiCad 示例
+# （example/kicad/kicad-project）转换为 .eprj3；gate degraded=False
+# （COMPONENT 6/0/1.0，PAD_NET 28/0/1.0）。
+# 生产包：Windows 侧 lceda-pro 4.1.126 真实导出（tools.jlc.cli export
+# 信封 ok:true，session 已关闭），落 fixtures/real/kicad/out/。
+#
+# 实跑 L0：pad-truth 覆盖 81/141=0.5745 < 0.99 → blocked_by_truth；
+# 其余 PAD_COUNT / MULTI_PIN_NET / NET_SIZE_DISTRIBUTION / OPEN_CIRCUIT 为
+# 转换演示板的网表/焊盘未完全对齐线索，真值补齐前不外推板级缺陷结论。
+id: real-kicad
+project: fixtures/real/kicad/kicad-project.eprj3
+export: true
+package: fixtures/real/kicad/out
+truth: fixtures/real/kicad/out/netlist.net
+pad_truth: fixtures/real/kicad/out/pad-truth.json
+expect_status: blocked_by_truth
+expect_codes: [PAD_TRUTH_COVERAGE]
+allowed_extra: [PAD_COUNT_MISMATCH, MULTI_PIN_NET_COUNT_MISMATCH, NET_SIZE_DISTRIBUTION_MISMATCH, OPEN_CIRCUIT, SHORT_CIRCUIT, AMBIGUOUS_NET_MAPPING, MISSING_PAD, PAD_NET_ASSIGNMENT_MISMATCH, DRILL_HIT_UNMATCHED, MISSING_VIA, DANGLING_TRACK, NON_ORTHOGONAL_TRACK, DRILL_FEATURE_UNSUPPORTED, POUR_GEOMETRY_UNSUPPORTED, INTERNAL_ERROR]

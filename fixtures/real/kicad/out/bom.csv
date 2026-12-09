@@ -1,0 +1,7 @@
+No.	Quantity	Comment	Designator	Footprint	Value	Manufacturer Part	Manufacturer	Supplier Part	Supplier
+1	1	C_Small_US	C1	Capacitor_SMD:C_0805_2012Metric					
+2	1	Micro_SD_Card	J1	Connector_Card:microSD_HC_Wuerth_693072010801					
+3	1	R	R1	Resistor_SMD:R_0603_1608Metric					
+4	1	R_Small_US	R2	Resistor_SMD:R_0805_2012Metric					
+5	1	DSPIC33EV128GM106-E/PT	U1	Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm_ThermalVias_TopTented					
+6	1	AD8561	U2	Package_SO:SOP-8_3.76x4.96mm_P1.27mm					

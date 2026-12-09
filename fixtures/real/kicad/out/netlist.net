@@ -1,0 +1,292 @@
+PROTEL NETLIST 2.0
+[
+DESIGNATOR
+U2
+FOOTPRINT
+Package_SO:SOP-8_3.76x4.96mm_P1.27mm
+PARTTYPE
+Comparator:AD8561
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+U2
+PCB Layer
+Default
+Device
+Comparator:AD8561
+Symbol
+Comparator:AD8561
+Unique ID
+U2
+Name
+AD8561
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+J1
+FOOTPRINT
+Connector_Card:microSD_HC_Wuerth_693072010801
+PARTTYPE
+Connector:Micro_SD_Card
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+J1
+PCB Layer
+Default
+Device
+Connector:Micro_SD_Card
+Symbol
+Connector:Micro_SD_Card
+Unique ID
+J1
+Name
+Micro_SD_Card
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R2
+FOOTPRINT
+Resistor_SMD:R_0805_2012Metric
+PARTTYPE
+Device:R_Small_US
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+R2
+PCB Layer
+Default
+Device
+Device:R_Small_US
+Symbol
+Device:R_Small_US
+Unique ID
+R2
+Name
+R_Small_US
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+R1
+FOOTPRINT
+Resistor_SMD:R_0603_1608Metric
+PARTTYPE
+Device:R
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+R1
+PCB Layer
+Default
+Device
+Device:R
+Symbol
+Device:R
+Unique ID
+R1
+Name
+R
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+U1
+FOOTPRINT
+Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm_ThermalVias_TopTented
+PARTTYPE
+3-New_Library:DSPIC33EV128GM106-E/PT
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+U1
+PCB Layer
+Default
+Device
+3-New_Library:DSPIC33EV128GM106-E/PT
+Symbol
+3-New_Library:DSPIC33EV128GM106-E/PT
+Unique ID
+U1
+Name
+DSPIC33EV128GM106-E/PT
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+[
+DESIGNATOR
+C1
+FOOTPRINT
+Capacitor_SMD:C_0805_2012Metric
+PARTTYPE
+Device:C_Small_US
+DESCRIPTION
+undefined
+Component Kind
+Standard
+Add into BOM
+yes
+Convert to PCB
+yes
+Designator
+C1
+PCB Layer
+Default
+Device
+Device:C_Small_US
+Symbol
+Device:C_Small_US
+Unique ID
+C1
+Name
+C_Small_US
+Reuse Block
+
+Group ID
+
+Channel ID
+
+
+*
+]
+(
+$1N1 
+U2-2 Comparator:AD8561-+ Input   
+U1-19 3-New_Library:DSPIC33EV128GM106-E/PT-AVDD Passive 
+)
+(
+$1N6 
+U2-3 Comparator:AD8561-- Input   
+U1-26 3-New_Library:DSPIC33EV128GM106-E/PT-VDD Passive 
+)
+(
+$1N7 
+J1-1 Connector:Micro_SD_Card-DAT2 Passive 
+U1-63 3-New_Library:DSPIC33EV128GM106-E/PT-RPI45/PWM1L2/CTPLS/RB13 Passive 
+)
+(
+$1N9 
+J1-2 Connector:Micro_SD_Card-DAT3/CD Passive 
+U1-62 3-New_Library:DSPIC33EV128GM106-E/PT-RPI44/PWM1H2/RB12 Passive 
+)
+(
+$1N11 
+J1-3 Connector:Micro_SD_Card-CMD Input   
+U1-31 3-New_Library:DSPIC33EV128GM106-E/PT-RPI24/RA8 Passive 
+)
+(
+$1N2 
+J1-4 Connector:Micro_SD_Card-VDD Passive 
+U1-59 3-New_Library:DSPIC33EV128GM106-E/PT-RP97/RF1 Passive 
+)
+(
+$1N14 
+J1-5 Connector:Micro_SD_Card-CLK Input   
+U1-54 3-New_Library:DSPIC33EV128GM106-E/PT-RP70/RD6 Passive 
+)
+(
+$1N12 
+J1-6 Connector:Micro_SD_Card-VSS Passive 
+U1-53 3-New_Library:DSPIC33EV128GM106-E/PT-RP69/RD5 Passive 
+)
+(
+$1N4 
+J1-7 Connector:Micro_SD_Card-DAT0 Passive 
+U1-61 3-New_Library:DSPIC33EV128GM106-E/PT-RP43/PWM1L3/RB11 Passive 
+)
+(
+$1N8 
+J1-8 Connector:Micro_SD_Card-DAT1 Passive 
+U1-60 3-New_Library:DSPIC33EV128GM106-E/PT-RP42/PWM1H3/RB10 Passive 
+)
+(
+GND 
+J1-SH Connector:Micro_SD_Card-SHIELD Passive 
+R2-2 Device:R_Small_US- Passive 
+C1-1 Device:C_Small_US- Passive 
+)
+(
+$1N13 
+R2-1 Device:R_Small_US- Passive 
+U1-32 3-New_Library:DSPIC33EV128GM106-E/PT-FLT32/RP36/RB4 Passive 
+)
+(
++3.3V 
+R1-1 Device:R- Passive 
+)
+(
+$1N10 
+R1-2 Device:R- Passive 
+U1-39 3-New_Library:DSPIC33EV128GM106-E/PT-OSC1/CLKI/AN49/RPI60/RC12 Passive 
+)
+(
+$1N15 
+U1-15 3-New_Library:DSPIC33EV128GM106-E/PT-PGED3/OA2IN-/AN2/C2IN1-/SS1#/RPI32/CTED2/RB0 Passive 
+C1-2 Device:C_Small_US- Passive 
+)

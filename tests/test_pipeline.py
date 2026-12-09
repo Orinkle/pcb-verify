@@ -61,7 +61,7 @@ class TestGateStatus(unittest.TestCase):
 class TestCaseFiles(unittest.TestCase):
     def test_three_cases_load(self) -> None:
         ids = sorted(p.stem for p in CASES.glob("*.yaml"))
-        self.assertEqual(ids, ["294_blocked_by_truth", "M3_missing_via", "baseline"])
+        self.assertEqual(ids, ["294_blocked_by_truth", "M3_missing_via", "baseline", "real-kicad"])
 
     def test_expectations(self) -> None:
         expected = {
@@ -208,6 +208,96 @@ class TestPipelineEndToEnd(unittest.TestCase):
             self.assertEqual(len(l2), len(l0))
             self.assertTrue(all(item.get("attribution") for item in l2))
             self.assertTrue(all(item.get("suggested_fix") for item in l2))
+
+
+class TestReviewRound2RealExecution(unittest.TestCase):
+    """round2 真实执行留痕 / diff-only 越权拒绝 / 默认轮次行为不变的回归。
+
+    与 ``test_pipeline_loop.py`` 的编排层用例互补：这里盯住 runner 落盘结果
+    （validate-round2 不得落到 skipped、越权 rc=1、默认 run.json 键集合）。
+    """
+
+    def setUp(self) -> None:
+        self.policy = load_policy(None)
+        self.l0 = [
+            _finding("F000001", "MISSING_VIA", "blocker"),
+            _finding("F000002", "DANGLING_TRACK", "important"),
+        ]
+
+    def _seed_round1(self, out: Path) -> None:
+        (out / "l0").mkdir(parents=True, exist_ok=True)
+        pipeline._write_json(out / "l0" / "findings.json", self.l0)
+        l1 = explain.build_l1(self.l0, policy=self.policy)
+        pipeline._write_json(out / "l1.json", l1)
+        l2 = explain.build_l2(l1, explain.rule_attributions(l1))
+        pipeline._write_json(out / "l2.json", l2)
+
+    def test_round2_real_execution_not_skipped(self) -> None:
+        """复审产物合规：validate-round2 真实执行并 ok，不允许记成 skipped。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            self._seed_round1(out)
+
+            l1r2 = explain.build_l1(self.l0, policy=self.policy, round_no=2)
+            l1r2[0]["rationale"] = (
+                "复审后补充的长依据：坐标与文件证据链闭合，维持原定级不下调。")
+            l2r2 = explain.build_l2(l1r2, explain.rule_attributions(l1r2))
+            (out / "round2").mkdir()
+            pipeline._write_json(out / "round2" / "l1.json", l1r2)
+            pipeline._write_json(out / "round2" / "l2.json", l2r2)
+
+            result = pipeline.RunResult(case_id="r2-real")
+            pipeline.step_validate(out, result, rounds=2, diff_only=True)
+
+            step = result.step("validate-round2")
+            self.assertNotEqual(step.status, "skipped")
+            self.assertEqual(step.status, "ok")
+            self.assertEqual(step.exit_code, 0)
+            log = (out / "round2" / "validate.log").read_text(encoding="utf-8")
+            self.assertIn("[round2/L1] rc=0", log)
+            self.assertIn("[round2/L2] rc=0", log)
+
+    def test_diff_only_overreach_is_rejected(self) -> None:
+        """白名单外 finding 被改：校验器拒绝，runner 记 failed、rc=1。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            self._seed_round1(out)
+
+            l1r2 = explain.build_l1(self.l0, policy=self.policy, round_no=2)
+            l1r2[1]["rationale"] = (
+                "复审后给 F000002 补写的另一长依据，字数足以通过下限校验。")
+            (out / "round2").mkdir()
+            pipeline._write_json(out / "round2" / "l1.json", l1r2)
+
+            result = pipeline.RunResult(case_id="r2-overreach")
+            pipeline.step_validate(out, result, rounds=2, diff_only=True,
+                                  changed_ids="F000001")
+
+            step = result.step("validate-round2")
+            self.assertEqual(step.status, "failed")
+            self.assertEqual(step.exit_code, 1)
+            log = (out / "round2" / "validate.log").read_text(encoding="utf-8")
+            self.assertIn("DIFF_ONLY_VIOLATION", log)
+            self.assertIn("F000002", log)
+
+    def test_default_round1_behavior_unchanged(self) -> None:
+        """不传新参数：步骤顺序与 run.json 键集合与基线口径一致。"""
+        case = load_case(CASES / "baseline.yaml")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            result = pipeline.run_case(case, out)
+
+            self.assertEqual(result.status, "equivalent")
+            self.assertEqual([s.name for s in result.steps],
+                             list(pipeline.STEP_ORDER))
+
+            manifest = json.loads((out / "run.json").read_text(encoding="utf-8"))
+            self.assertNotIn("review", manifest)
+            self.assertEqual(set(manifest.keys()), {
+                "schema", "case", "started_at", "finished_at", "duration_s",
+                "status", "l0_verdict", "l0_exit_code", "explainer", "steps",
+                "outputs", "python",
+            })
 
 
 if __name__ == "__main__":

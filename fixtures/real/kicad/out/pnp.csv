@@ -1,0 +1,7 @@
+Designator	Device	Footprint	Mid X	Mid Y	Ref X	Ref Y	Pad X	Pad Y	Pins	Layer	Rotation	SMD	Comment	Value	Type	Supplier	Datasheet
+"U2"	"Package_SO:SOP-8_3.76x4.96mm_P1.27mm"	"Package_SO:SOP-8_3.76x4.96mm_P1.27mm"	"107mm"	"-81.5mm"	"107mm"	"-81.5mm"	"104.462mm"	"-79.595mm"	"8"	"T"	"0"	"Yes"	"AD8561"	"AD8561"	""	""	""
+"J1"	"Connector_Card:microSD_HC_Wuerth_693072010801"	"Connector_Card:microSD_HC_Wuerth_693072010801"	"123.5mm"	"-84.5mm"	"123.5mm"	"-84.5mm"	"121.95mm"	"-87.7mm"	"12"	"T"	"90"	"Yes"	"Micro_SD_Card"	"Micro_SD_Card"	""	""	""
+"C1"	"Capacitor_SMD:C_0805_2012Metric"	"Capacitor_SMD:C_0805_2012Metric"	"105.5mm"	"-92mm"	"105.5mm"	"-92mm"	"105.5mm"	"-92.95mm"	"2"	"T"	"90"	"Yes"	"C_Small_US"	"C_Small_US"	""	""	""
+"U1"	"Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm_ThermalVias_TopTented"	"Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm_ThermalVias_TopTented"	"85.062mm"	"-83.75mm"	"85.062mm"	"-83.75mm"	"81.125mm"	"-80.5mm"	"115"	"T"	"0"	"No"	"DSPIC33EV128GM106-E/PT"	"DSPIC33EV128GM106-E/PT"	""	""	""
+"R1"	"Resistor_SMD:R_0603_1608Metric"	"Resistor_SMD:R_0603_1608Metric"	"94.675mm"	"-80.5mm"	"94.675mm"	"-80.5mm"	"95.5mm"	"-80.5mm"	"2"	"T"	"180"	"Yes"	"R"	"R"	""	""	""
+"R2"	"Resistor_SMD:R_0805_2012Metric"	"Resistor_SMD:R_0805_2012Metric"	"95.587mm"	"-85.5mm"	"95.587mm"	"-85.5mm"	"94.675mm"	"-85.5mm"	"2"	"B"	"0"	"Yes"	"R_Small_US"	"R_Small_US"	""	""	""
