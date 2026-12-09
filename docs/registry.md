@@ -80,14 +80,24 @@
 | `s_000x3BnpPr0` | S2-legacy | L1 PWR/CLK handler | done | `checks_power_clock.py`、`tests/test_design_review_power_clock.py`、`runs/2026-12-09/D03-power`（`917b310`） | 完成入库，统一清理 |
 | `s_000x3Bn3eqo` | S3-legacy | L1 PROT/THM/TEST handler | done | `checks_prot_thermal_test.py`、`tests/test_design_review_prot_thermal_test.py`、`runs/2026-12-09/D03-prot`（`917b310`） | 完成入库，统一清理 |
 | `s_000x3BneRZx` | S4-legacy | L1 校准集盘点 | done | `calibration/`（`917b310`） | 完成入库，统一清理 |
-| `s_000xedX5biF` | S0 | 生态 CLI 侦察 | done | `docs/research/jlc-cli-probe.md`（`f12bfcb`） | 结论 `blocked_pending_update`，不再探测 |
+| `s_000xedX5biF` | S0 | 生态 CLI 侦察 | done | `docs/research/jlc-cli-probe.md`（`f12bfcb` + `ea6e7cc` 改 `cli_available`/真实导出 smoke） | 结论已由 `blocked_pending_update` 更新为 `cli_available`（4.1.126 实测）；保留待命 |
 | `s_000xedXgsQO` | S1 | `.eprj3` 摄取 | done | `tools/jlc/eprj3.py`、`tests/test_jlc_eprj3.py`、`docs/research/eprj3-ingest-2026-12-09.md`（`c6d676a`） | 完成入库，统一清理 |
 | `s_000xedXteep` | S2 | CLI adapter 硬化 | done | `tools/jlc/cli.py`、`tools/jlc/tests/test_jlc.py`、`docs/research/cli-adapter-hardening-2026-12-09.md`（`c6d676a`） | 完成入库，统一清理 |
 | `s_000xedX71Ok` | S3 | 对齐契约与报告 | done | `tools/jlc/alignment.py`、`schemas/alignment-report.schema.json`、`runs/2026-12-09/D03-align`（`f12bfcb`） | 已改判 `blocked_by_truth`，完成 |
-| `s_000xG5Ji8Io` | S4 | 端到端与文档 | done | `docs/research/ecosystem-alignment-2026-12-09.md`、`runs/2026-12-09/D03-e2e`（`f12bfcb`） | 完成入库，统一清理 |
+| `s_000xG5Ji8Io` | S4 | 端到端与文档 | done | `docs/research/ecosystem-alignment-2026-12-09.md`（132 行，`ea6e7cc` verified_export）、`runs/2026-12-09/D03-e2e`、`runs/2026-12-09/D03-cli` | 完成入库；用户指定**唯一保留**的 subagent |
 | `s_000xG5Jglgb` | C1 | CLI 社区线索 | done | `docs/research/community-jlc-cli.md`（`f12bfcb`） | 60 分钟收口，完成 |
 | `s_000xG5Jt0oj` | C2 | DFM 翻车案例 | done | `docs/research/community-dfm-cases.md`（`f12bfcb`） | 60 分钟收口，完成 |
-| `s_000xGsukvVX` | S5 | 架构可视化 | cancelled（按令等 QA 后重启） | 部分文件保留（未入库） | 等 S4+S6 后重启，不提前画 |
-| `s_000xGsuZqTB` | S6 | 只读 QA 审计 | running | `docs/research/d03-qa-audit.md`（待落盘） | 审计完成后终止 |
+| `s_000xGsukvVX` | S5 | 架构可视化 | cancelled（11:01 按令暂停，待 S4+S6 完成后重启） | 部分文件保留（未入库） | 提前画会画未验证内容；重启后重做 |
+| `s_000xGsuZqTB` | S6 | 只读 QA 审计 | done | `docs/research/d03-qa-audit.md`（59 行，`bdd2096`） | 只读审计完成：代码/报告/schema 无硬错误，仅文档标签与历史计数滞后；保留待命 |
 
 补充：D02 的 subagent（`s_000M5Oy*`）已在 2026-12-07 的「Agent 终止」节登记，本节不重复。
+
+### 测试计数（唯一现行口径，2026-12-09 11:30 实跑）
+
+| 命令 | 结果 |
+| --- | --- |
+| `python3 -m unittest discover -s tests` | **256 OK** |
+| `python3 -m unittest discover -s tools/jlc/tests -t .` | **26 OK** |
+| `python3 eval/run_all.py` | **PASS 5/5** |
+
+> 历史快照：207（D02 基线）、247（`917b310` L1 封存）、273（`c6d676a` CLI 硬化文档）、24→26（`tools/jlc/tests` 本次新增 9 个对齐用例后的复核）。引用旧数字时须注明时点，不得作为当前计数。

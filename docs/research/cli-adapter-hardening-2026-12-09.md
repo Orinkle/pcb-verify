@@ -96,3 +96,5 @@
 - `python3 -m unittest tools.jlc.tests.test_jlc -v`：17 tests 全绿。
 - 全量 `unittest discover`：273 tests OK（基线 264 + 新增 9），无回归。
 - `python3 eval/run_all.py`：PASS 5/5。
+
+> **历史计数注（2026-12-09 11:40 追加）**：本文测试计数为撰写当时的快照；2026-12-09 11:30 复跑为 `discover -s tests` 256 OK、`tools/jlc/tests` 26 OK、`eval/run_all.py` 5/5。本条只标注时点，不改正文结论。

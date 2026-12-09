@@ -170,3 +170,5 @@ kernel 钻孔解析不保留 `%TA.AperFunction`，运行期拿不到 KiCad 光�
 ### 8.2 未触碰的文件（按并行纪律）
 
 `design_review/engine.py`、`design_review/rules.json`、`profiles/`、`kernel/`、`fixtures/`、`eval/`、`runs/2026-12-07/`；未 `git reset` / `amend` / `checkout` 他人文件；未 push。
+
+> **历史计数注（2026-12-09 11:40 追加）**：本文测试计数为撰写当时的快照；2026-12-09 11:30 复跑为 `discover -s tests` 256 OK、`tools/jlc/tests` 26 OK、`eval/run_all.py` 5/5。本条只标注时点，不改正文结论。

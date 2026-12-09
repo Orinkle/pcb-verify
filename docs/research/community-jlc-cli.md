@@ -1,5 +1,7 @@
 # 嘉立创 EDA 专业版 CLI / `.eprj3` 社区与官方线索侦察
 
+> **状态注（2026-12-09 11:40 追加）**：本卡撰写时本机为 3.2.186（V3.2 线，无 CLI 面），故部分段落按「本机 blocked」表述。11:14 已静默升级到 **4.1.126.e878aa07**，原生 Windows 实测 --help/doctor/open/session/close 与真实 invoke 导出均已跑通（见 jlc-cli-probe.md §3.3）。下文 3.2.186 / blocked 段落为**历史时点快照**，不代表当前状态。
+
 > 侦察日期：2026-12-09（Asia/Shanghai）。方式：官方文档 / 更新日志 / API 参考 / 第三方仓库只读检索 + 本机只读核查。
 > 纪律：社区与第三方结论不作为规则或事实；推断项标 `hypothesis`；本机未跑通的能力不写「已验证」。前序本地结论见 `docs/research/jlc-cli-probe.md`、`docs/research/jlc-cli.md`。
 

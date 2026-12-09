@@ -1,6 +1,6 @@
 # 嘉立创生态对齐端到端收口（2026-12-09 D03-e2e / D03-cli）
 
-> 仓库：`/home/user/WorkBuddy/JLC/pcb-verify`，HEAD `9cd4993`。只读运行，未改 `tools/ design_review/ kernel/ tests/ profiles/ fixtures/`，未 push，未覆盖 `runs/2026-12-07/`。
+> 仓库：`/home/user/WorkBuddy/JLC/pcb-verify`，HEAD `ea6e7cc`（本文档提交前；后续提交见 `git log`）。只读运行，未改 `tools/ design_review/ kernel/ tests/ profiles/ fixtures/`，未 push，未覆盖 `runs/2026-12-07/`。
 > 证据：CLI 入口与真实导出 `runs/2026-12-09/D03-cli/`；CLI-free 对齐报告与单测 / eval 日志 `runs/2026-12-09/D03-e2e/`。真实导出走原生 Windows Python 3.13 + `tools/jlc/cli.py` + 4.1.126，非假 CLI。
 
 ## 1. 链路状态表
