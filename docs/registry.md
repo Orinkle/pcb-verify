@@ -148,3 +148,82 @@
 - 编排器 `o_000xgHmROjt`（「补齐核验证据链」），4 个 worktree 分包：`wt-p0-mut`（M3 移植真实导出包）、`wt-align`（alignment 三个 unknown）、`wt-loop`（round 2/3 + `--diff-only`）、`wt-294`（294 解析与性能基线）。
 - 已下发约束：每包 40 轮内须交出可验收工件；L0 不参与投票；不加 confidence 字段；不新建 `reviewers/`、`aggregate`；不碰 README / registry / devlog / demo。
 - 进度以提交与测试结果为准，不以编排器日志中的百分比为准。
+
+## 2026-12-09 第三轮：loop 第一批（V1 词表验证 + D1 KiCad 实测）
+
+> 依据：`D:\Personal\JLC\pcb-verify-dispatch-plan.md` 的 W1 批次，经用户三条拍板改动后执行——
+> ① 不接受 C1 的默认裁决，改由 V1 先实测再定处置；② D1 不用 icebreaker，改为联网下载真实 `.kicad_pcb` 实跑；③ L1/L2/M1 只交接口、真实运行归首跑。
+> commit before `4794ef5`，commit after 未提交（本轮不 push）。两个并发包写不同路径，`docs/devlog` 与 `docs/registry` 由组织者统一合并。
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| V1 | organizer-V1 | 完成（推荐 B′） | `4794ef5` | 未提交 | `docs/research/wordlist-conflict-verify.md`；`runs/2026-12-09/wordlist-verify/` | 四方案实测：A 全量迁移 38 文件 +178/−178（首轮 2 红，补 `design_review/` 后全绿）；B +52、C +47、B′ +51；B/C/B′ 回归 284/43/6-6 全绿零破损。契约一致性探针（手写最小 v2 schema，内置校验器）：**B FAIL / C FAIL / B′ PASS**。结论：B′ 是唯一"契约一致 + 零回归"方案——旧词表不动，投影器把映射落在 `severity_l0` 四档、`pre_existing` 进 `flags`、不输出 `severity`。遗留：投影器尚无调用方，`view`/`loc` 整形未做。 |
+| D1 | organizer-D1 | 完成（成立但有前提） | `4794ef5` | 未提交 | `docs/research/kicad-source-probe.md`；`runs/2026-12-09/kicad-source/`；暂存 `/mnt/d/Temp/d1/staging/` | 真实工程 `esp-rs/esp-rust-board` @ `efe1e8a`（CERN-OHL-P v2），`kicad-cli` 10.0.7 `pcb export ipcd356` 退出 0、stderr 空。本板 456 记录 = 240 组件焊盘 + 216 过孔；真实网络 426/456 = 93.42%（组件口径 210/240 = 87.50%）；无网 30 = 28 `unconnected-*` 别名 + 2 `N/C`，均显式写出不丢弃。对照现真值 141/28（19.86%）/113 空。前提：decimil 单位、Y 翻转、80 列定宽、net 名需先解析 `P NNAME` 别名；裸板不需 `.kicad_pro`。**本次板不是项目板，覆盖率不外推。** |
+
+## 2026-12-09 第四轮：嘉立创生态对齐（四通道调研 + 多 agent 辩论 + 第二批方案）
+
+> 依据：用户指令「嘉立创 CLI 和 eprj3 生态也要对齐，比赛主要是嘉立创的」，以及「第二批方案先继续集思广益、联网多通道调研、增设多 agent 辩论环节」。
+> 本轮**只出调研 + 辩论 + 方案，不派发开发任务**；未改仓库任何代码文件，未执行 L0 代码，未碰 `C:\Users\Li0N\Documents\LCEDA-Pro`，未 push。
+> 调研按用户约束「并行 2 个 subagent、最多 2 并发」分两批（A+B → C+D）；辩论为串行三轮（双方开场并行 → 交叉反驳并行 → 独立裁判）。
+> 组织者另做独立实测，不复用子 agent 结论，底稿见 `D:\Personal\JLC\research\_channels\00-organizer-measured-facts.md`。
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| A | organizer-A | 完成 | `4794ef5` | 未提交（只写 `D:\Personal\JLC` 与 `D:\Temp`） | `D:\Personal\JLC\research\_channels\A-lceda-cli-capability.md`；原始输出 `D:\Temp\chanA\raw\`、`D:\Temp\chanA\exportA\` | lceda-pro 4.1.126.e878aa07 真机实测。headless 打开 blink 成功（session `da37ccd5…`、`headless:true`、RC=0），复现导出 `ok:true` / 10.5 s / zip 14 条目含 `FlyingProbeTesting.json`，与 D03 产物比对文本类 SAME、GTL/DRL 差异仅时间戳与未使用光圈。**决定性否定：无 `.eprj3` 时 CLI 给不出逐焊盘+网络**（`open` 类型枚举、无会话 `NEED_SESSION` RC=2、导入枚举不含生产包、图元遍历只作用当前文档）。`format validate` 非 E/D 校验器且 RC 恒 0。`getPadsFile` 是 PADS CAD 格式，**不是**焊盘数据表。未测出：MCP 握手、IPC-D-356A/2581C/ODB++ 实跑字段。 |
+| B | organizer-B | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_channels\B-eprj3-schema-and-validators.md`；篡改副本 `D:\Temp\chanB\` | 结论：**抄码表自实现**（不整包依赖、也不弃用）。`easyeda/easyeda-eprj3-skill` MIT / v2.2.11 / HEAD `acb1ed3` / **2026-11-22**（提示写 11-24 已纠正）/ 149 stars / Node≥18 / 零依赖；本地快照 `tools/easyeda-eprj3-skill`。E001–E008、D001–D014 三态判定：**19 条可离线复算、E003/E008 需工程上下文、D006 半上下文、0 条需官方运行时**。**关键反证**：`format validate` 对「padNet 指向未声明网 / 删 NET 声明 / 重复位号」三种错误全部静默。缺口：原理图导线、走线/过孔/覆铜、封装 BBox 均未抽 → 22 条码当前**一条都触发不了**。 |
+| C | organizer-C | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_channels\C-flyingprobe-semantics.md`；复跑脚本 `D:\Temp\chanC\recheck.py`（**55 项全 PASS**） | 飞针表是**元件焊盘级**（非测试点）：727 行 / 717 唯一 / 727 全有 `NET_NAME` / mil / Y 可负 / `PIN_TYPE` 仅 SMD 711 + DIP 16 **无 VIA**。四个数全部归因闭合：727→717 因 6 组 10 行重复（`J1_13/14` 双站点、`J2_1…4` 同坐标）；`719` 是 **PNP 物理引脚合计**，差 2 在 **J1（16→14）**，**不是定位孔**；295→294 因 **U6 是二维码 5x5 工艺标记件（0 引脚）**；24 空网 = `J1-A8/B8` + `U1/U4/U5` 未用脚，飞针自动命名 `NET_1…24` 为占位名。**坐标实测：blink 6 对 mil 直等、残差 ≤0.04 mil、mm 假设 6/6 否决、Y 不取反**。`netlist.net` 与 `pcb_netlist` 网络名交集 74、双向差集 0、成员对称差 0。飞针表**380 个过孔 0 收录**。KiCad 组 166/141/28/125 全部复算吻合（**追认该组非嘉立创原生**）。 |
+| D | organizer-D | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_channels\D-prior-art-and-ecosystem.md`（含 51 仓盘点表、97 条 URL） | `eprj3` 检索实测 **51 个**（与简报吻合）、`epcb2` 1、`easyeda` 1648、`lceda` 211、`jlceda` 204、`热身赛 嘉立创EDA` 61。**唯一生产文件侧先例 `For-Zer/circuit-rea`**（0 stars，2026-12-06）：铜皮几何+金属化孔重建物理网表，飞针 JSON 仅交叉验证，合成 `NET_<id>`，真值仍取自 CLI 导出的源工程网表，**未做双真值逐焊盘比对**；其余 50 仓 + 17 补充作品均以源工程为对象。**`FlyingProbeTesting.json` 全网无公开 schema**，公开样例/解析代码仅见该二仓，其余教程列为「可删文件」。gerbv/pcb-tools/Gerbonara/tracespace/FlatCAM/KiCad GerbView/IBOM **均不产出网表**；商业 CAM 可提几何连通但闭源且网名需回填。学术侧网表反推论文几乎都基于 X-ray CT/照片，**未检索到 Gerber 输入的同类论文**；专利 EP3916512 做设计网表↔版图连通比对。首创判断：**非完全首创**，但「私有飞针 JSON + `pcb_netlist.txt` 双真值逐焊盘对账」属**窄口径先例空白**。 |
+| 辩·正 | organizer-PRO | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_debate\01-pro-opening.md`（3465 字）、`03-pro-rebuttal.md`（1961 字） | 主张飞针表为主真值 + B′/runner 先行。核心论据：生产包内**唯一同时齐备焊盘身份/网络/坐标**的产物；坐标 6/6 实证直等；与网表零冲突。以「主真值 ≠ 唯一权威真值」防守 6 条失效条件。反驳抓出反方「不依赖运行时」被偷换成「不依赖额外解析」。诚实承认「纯 Gerber 推不出网名」无法反驳。 |
+| 辩·反 | organizer-CON | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_debate\02-con-opening.md`（3839 字）、`04-con-rebuttal.md`（2290 字） | 主张 `.eprj3` 直读 + 官方 E/D 码表为主 + 先打通链路。核心论据：工程源是唯一两侧完整落盘形态；19 条码离线可算即「锚定主办方语义」；客户端校验器三种错误静默。**定义级攻击**：「真值若需另一源补洞，它就只是校验器」。反驳轮**立场位移**：承认 CLI 会话风险，退到「纯 Python 离线 + 双源互证」，裁判定性为**诚实收缩但原立场已不成立**。 |
+| 裁 | organizer-JUDGE | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\research\_debate\05-verdict.md`（2387 字）；汇总 `D:\Personal\JLC\research\05-debate-record.md` | **辩题1 双方皆负**（真值资格=覆盖判定单元+可独立复算，两造在实际输入形态下皆破产）；**辩题2 正方窄胜**（反方要先打通的部分恰是实测不可用/未测出，且其自降 CLI 为可选适配器）。**第三选项：分级真值** —— 锚点/网络归属/几何连通/工程对照四维度各立唯一裁判源，冲突走 L0 状态机，不投票、不出综合总分。审计出 **5 处引用问题**（含反方编造比赛工期并错挂章节、正方「M6」编号底稿未载），并指出双方**都回避** 5 项关键事实。 |
+| 方案 | organizer-PLAN | 完成 | `4794ef5` | 未提交 | `D:\Personal\JLC\pcb-verify-batch2-plan.md`；调研汇总 `D:\Personal\JLC\research\04-jlc-ecosystem-alignment.md` | **10 包 / 4 wave**：B2-01 真值分层契约、02 飞针清洗、03 双源仲裁、04 三源归因（含 K 组 166/141/125 与 J 组 727/719/717/8 双口径纠正）、05 几何连通、06 B′ opt-in 落地、07 runner 垂直切片、08 E/D 码表 phase 1、09 IPC-D-356A 探查、10 CLI 适配器。**比赛必需 6 个**（01/02/03/04/05/07），**工程加分 4 个**（06/08/09/10），砍包顺序 10→09→08→06。每包给互斥文件所有权、wave、并发度与可复算验收（含「改坏必红」反例硬要求）。风险 R1–R7 逐条给触发信号/缓解/回滚；总回滚原则「每包可单独关闭，关掉后基线回到 284/43/6-6/4」。 |
+
+## 2026-12-12 W0 前置落库（不占包号）
+
+| 项 | 状态 | 产物 | 备注 |
+| --- | --- | --- | --- |
+| W0 生产包落库 | done | `fixtures/official/rev3-4layer-out/`（24 文件 3.8 MB）、`fixtures/official/MANIFEST.sha256`（24/24 OK） | 四条判据全中；rev3 即 294 四层板，padCount 719 / pads 8 |
+| R2 基线复跑 | done | `runs/2026-12-12/baseline/` | tests 284 OK / tools-jlc 43 OK / eval 6/6 / run-cases 3 PASS+1 SKIP（无 env）、4 PASS（env=rev3） |
+| Wave 1 派发 | ready | 待 B2-01 + B2-02 | 并发上限 2，B2-03 排队 |
+## 2026-12-12 Wave 1 B2-01 真值分层契约
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E06 | B2-01 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-01/ | 本包 16 tests OK（N=16）；决策矩阵 24 格；主回归 300 OK（284+16）；tools-jlc 53 OK（基线 43 + 并发包 10）；eval 6/6；run-cases 无 env 3P/0F/1S、env 4P/0F/0S；MANIFEST 24/24 OK。改坏必红：反例 A 多数票表决 → grep exit 0、11 失败；反例 B unknown 升级 mismatch → 单向性 4 失败；还原后 kernel 哈希 77f8deaf… 回 pristine、16 绿。 |
+
+## 2026-12-12 Wave 1 B2-02 飞针表解析与清洗
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E07 | B2-02 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-02/ | rev3 飞针表 727 行 → 717 唯一锚点（dropped 10 / 6 组重复）：`J1_13`、`J1_14` 双物理站点展开保留，`J2_1…4` 同坐标重复整行剔除；assigned_net_count=693，空网 24（`NET_1…24` → unassigned），已分配网名 74；blink 6 对 mil 直等、Y 不取反、最大残差 0.04 mil。门禁 10 OK，tools-jlc 53 OK，tests 300 OK，eval 6/6，cases 3/0/1 与 4/0/0，MANIFEST 24/24；两条改坏反例真红后字节级还原。纯标准库，未 commit/push，未碰并发包与 fixture 原件。 |
+
+## 2026-12-12 Wave 2 B2-03 网络归属双源仲裁
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E08 | B2-03 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-03/ | 双源仲裁 rev3：pcb `295/717/693/24`（J1/13=GND），net `294/74/693`；网名交集 74、only_a 0、only_b 0；成员 `union=693 / sd=0 / denominator=693 / sd_ratio=0.000000`，24 空网脚 `unknown` 不入比对域；飞针仅旁证不反覆盖，缺源退 partial。门禁 32 OK，tools-jlc 102 OK（基线 53 + 本包 32 + 并发 B2-05 17），tests 300 OK，eval 6/6，cases 3/0/1 与 4/0/0，MANIFEST 24/24；两条改坏反例真红（mismatch!=unknown、1386!=693）后字节级还原。纯标准库，未 commit/push，未碰并发包与 fixture 原件。 |
+
+## 2026-12-12 Wave 2 B2-05 几何连通层（过孔 / 内层）
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E09 | B2-05 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-05/ | 从 4 铜层 + 3 DRL 重建连通分量骨架；VIA 过孔 380（独立复算一致）；NPTH 2、PTH 384（380×0.30480 + 4×1.10002）+4 槽；分量 568、跨层 112、锚点匹配 717、网络 75、NET_SPLIT 54；全部标 `reconstructed`，`derived_from` 写真实层；缺源 `blocked_by_truth`，改坏 `GeomFormatError` fail。门禁 17 OK，tests 300 OK，tools-jlc 102 OK，eval 6/6，cases 3/0/1 与 4/0/0，MANIFEST 24/24；改坏必红（379≠380）后字节还原复跑绿。纯标准库，未 commit/push，未碰并发包与 fixture 原件。 |
+
+
+## 2026-12-12 Wave 2 B2-04 三源对齐归因与口径纠正
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E10 | B2-04 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-04/ | 三源归因与口径纠正：K 组（KiCad 转换器产物，非嘉立创原生）`166/141/28/125`，J 组（嘉立创原生）`727/717/719/8`，两组数字不混标。7 原因码按优先级：DUP_NAME_SITE（J1_13/14，6）、DUP_ROW_COORD（J2_1..4，4）、PNP_VS_FOOTPRINT_J1（719−717=2，J1 合并焊盘，非定位孔）、NON_ELEC_MARK（U6 二维码 0 引脚，1）、UNUSED_PIN（24 空网脚）、LAYER_GRANULARITY（K 组 PT `1/2/12` vs FP `T/B`）、NET_NAME_SYSTEM（K 组自动名 vs 实名，交集 3）。覆盖率 `8/719=0.011127`（E03 blocker）；分母守卫：覆盖率 719、成员 SD 693，拒绝 295/294/74；残差≠0/落码失败/并列不定序 -> `UNATTRIBUTED`/`AMBIGUOUS` exit≠0。门禁 17 OK，tools-jlc 119 OK（基线 102 + 本包 17），tests 309 OK（≥300），eval 6/6，cases 3/0/1 与 4/0/0，MANIFEST 24/24；三条改坏真红后字节还原（FINAL == PRISTINE）。纯标准库，未 commit/push，未碰并发包与 fixture 原件。 |
+
+## 2026-12-12 Wave 2 B2-06 B′ 投影器落地（opt-in）
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E11 | B2-06 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-06/ | 新建 `kernel/loop_export.py`（opt-in 投影层，`emit_v2` 默认 False 不产出 v2 字段）+ `tests/test_loop_export_bprime.py`；四档枚举 `blocker/major/minor/info` 写死常量并测试钉死，未建 `schemas/loop/`；v2 记录无 `severity` 键，`pre_existing` 进 `flags`。**单条 `project_finding` 与批量 `project_findings` 两个入口各自有默认/开关用例**，并有两入口一致性用例。门禁 13 OK（含 `__file__` 仓库路径断言、全仓无其他模块 import 扫描），tests 313 OK（基线 300 + 本包 13），tools-jlc 119 OK，eval 6/6，cases 3/0/1 与 4/0/0，MANIFEST 24/24，禁区 diff 0 行。外部探针 `B: FAIL / C: FAIL / Bprime: PASS`（exit 恒 0 非门禁，Bprime PASS 为外部副本证据）；两个入口默认值改 True 各自真红（单条 :60、批量 :72）后字节级还原复绿，首轮三条契约反例同法还原。纯标准库，未 commit/push，未碰既有内核、既有 schema、cli/eval/scripts/cases/fixtures 与并发包文件；本轮仅补测试，模块行为未改。 |
+
+## 2026-12-12 Wave 3 B2-07 runner 四维度垂直切片
+
+| 实验号 | owner | 状态 | commit before | commit after | 结果路径 | 备注 |
+|---|---|---|---|---|---|---|
+| E12 | B2-07 | done | 4794ef5 | 未提交 | runs/2026-12-12/B2-07/ | rev3 四层板（294 元件 / 719 焊盘 / 717 飞针锚点）走 `kernel.runner` 四维度切片：anchor=aligned、net=partial、geometry=aligned、engineering=blocked_by_truth；五态计数 aligned=2 / partial=1 / blocked=0 / blocked_by_truth=1 / mismatch=0；汇总 `blocked_by_truth`（真值覆盖 8/719=0.011127 insufficient 优先于缺陷）；net unknown 24 条 `UNASSIGNED_PIN`；实测约 2.07s（<30s）。门禁 23 OK，主回归 336 OK（旧 313 零红），tools-jlc 119 OK，eval 6/6，MANIFEST 24/24；run-cases 无 env 4P/0F/1S、env 5P/0F/0S；`cli/pipeline.py` numstat 103/0（删除 0）。三条改坏必红（expect_status 五态值、run.json status 置空、报告塞 score）均真红后 `BYTE_RESTORE=IDENTICAL`。纯标准库，零会话依赖（不 import CLI/不调 subprocess），未改 `kernel/equivalence.py`，未 commit/push。 |
