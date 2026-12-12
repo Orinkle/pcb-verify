@@ -90,6 +90,102 @@ python3 -m cli.pcb_verify run \
 
 实测：① 导出 18 个产物、session 正常关闭；② 对这批产物判 `equivalent`、findings 为空。
 
+## 一套能力，三个适配壳
+
+引擎不变，外面套三层适配：同一份能力清单驱动 MCP / Pi / DSH 三种加载方式。
+能力只在 `packages/capabilities.json` 定义一次，三个壳都从它派生——不允许哪个壳自己另写一套工具名和参数。
+
+```
+pcb-verify/
+├── kernel/ cli/ tools/ eval/ tests/ schemas/ cases/ ...   引擎层（零改动）
+├── pyproject.toml                可 pip install -e .，暴露 pcb-verify / pcb-verify-api
+└── packages/
+    ├── capabilities.json         唯一能力清单：工具名 / 参数 / 返回
+    ├── mcp-pcb-verify/           通用层：Python MCP server（stdio）
+    ├── pi-pcb-verify/            Pi 扩展（TypeScript）
+    ├── dsh-pcb-verify/           DeepSeek Harness 插件（TypeScript）
+    └── scripts/                  生成器 + 三条守卫（parity / isolation / e2e）
+```
+
+三个工具（完整参数与返回定义见 [`packages/capabilities.json`](packages/capabilities.json)）：
+
+| 工具 | 入参 | 返回 |
+|---|---|---|
+| `pcb_verify_analyze` | `package_dir`（必填）、`truth_netlist`、`pad_truth`、`project_dir`、`out_dir`、`mode`、`policy`、`timeout_s` | L0 `verdict` + 6 项 checks + 四维度（anchor / net / geometry / engineering）分区状态 + `findings` |
+| `pcb_verify_explain` | `findings`（finding 数组）、`policy` | `explanations`：逐条 `rationale` / `attribution` / `suggested_fix` |
+| `pcb_verify_doctor` | `package_dir`（可选） | Python 版本、依赖、fixture 在场、策略文件 sha256、仓库根与 commit |
+
+### 1. 作为 CLI
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e .
+pcb-verify --help            # 既有入口，行为与帮助文本未变
+pcb-verify-api doctor        # 新增结构化入口：stdin 收 JSON，stdout 出 JSON
+```
+
+`pcb-verify-api` 是独立入口，没有往 `pcb-verify` 的分发器里塞子命令——既有 CLI 一行不用改。
+三个子命令 `analyze` / `explain` / `doctor` 都按 stdin-json-v1 传参：
+
+```bash
+printf '%s' '{"package_dir":"fixtures/blink/out","truth_netlist":"fixtures/blink/out/netlist.net","pad_truth":"fixtures/blink/pad-truth.json"}' \
+  | pcb-verify-api analyze
+```
+
+### 2. 作为 MCP server
+
+```bash
+pip install -e packages/mcp-pcb-verify     # 或者直接 python3 -m pcb_verify_mcp
+```
+
+MCP 客户端配置（stdio，换行分隔 JSON-RPC 2.0）：
+
+```json
+{"mcpServers": {"pcb-verify": {"command": "pcb-verify-mcp"}}}
+```
+
+服务端支持 `initialize` / `tools/list` / `tools/call` / `ping`；工具名与 `inputSchema` 直接读
+`capabilities.json`，服务端内没有第二份字面量。引擎调用优先进程内 `from cli.api import dispatch`，
+import 失败回落子进程 `pcb-verify-api`。
+
+### 3. 作为 Pi 扩展
+
+```bash
+cp -r packages/pi-pcb-verify ~/.pi/agent/extensions/
+# 回到 pi 里执行 /reload 生效
+```
+
+仓库根不是 Pi 包，`pi install` 要指向子目录 `packages/pi-pcb-verify`，不要指向仓库根。
+
+### 4. 作为 DSH 插件
+
+```bash
+dsh plugin --profile web add ./packages/dsh-pcb-verify
+```
+
+`package.json` 的 `dsh.bundle` 指向 `./src/index.ts`。DSH 仍是 Developer Preview，
+注册面（`ctx.tools.register`）集中在 `src/register.ts` 这一层薄适配里，宿主 API 变动只改那一处。
+
+### 已验证到什么程度
+
+| 项 | 状态 |
+|---|---|
+| 五项 Python 基线（336 / 119 / 6-6 / 4-0-1 / 5-0-0） | 实跑 |
+| `pip install -e .`、两条 console script、仓库外 cwd 调用 | 实跑 |
+| MCP stdio 握手（initialize → tools/list → tools/call） | 实跑，工具数 3 |
+| MCP 进程内调用 / 子进程回落两条路径 | 实跑 |
+| 两壳 catalog 与 `capabilities.json` 一致性、隔离守卫、stub 端到端 | 实跑 |
+| TypeScript 语法与类型（`--experimental-strip-types --check` + `tsc --noEmit`） | 实跑 |
+| Pi / DSH 真机加载 | **未验证**——本机 `pi` / `dsh` 二进制不在 PATH |
+
+隔离约束：`packages/pi-pcb-verify/**` 与 `packages/dsh-pcb-verify/**` 不得 import 引擎模块，
+只能子进程调 `pcb-verify-api`。`packages/scripts/check-isolation.mjs` 是守卫，命中即失败。
+
+已知局限：纯 wheel（非 editable）安装不自包含——引擎按模块位置向上找 `policy/` 与 `schemas/`，
+而 wheel 会把这些数据装到 `.data/data/` 前缀，路径错位。当前受支持的部署方式是仓库内
+`pip install -e .`。`pcb-verify-api doctor` 会报 `policy.exists` 与 `engine.repo_root`，
+错位时一眼可见。
+
 ## 三条命令验收
 
 > 命令在 bash（WSL / Git Bash）下执行；仓库内不写任何本机绝对路径。
@@ -247,4 +343,4 @@ L1/L2 编排层提供 v0–v4 五个变体与确定性路由：[`skills/`](skill
 
 ## License
 
-MIT
+MIT，见 [LICENSE](LICENSE)。
