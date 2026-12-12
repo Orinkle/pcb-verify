@@ -1,0 +1,16 @@
+{
+  "name": "pi-pcb-verify",
+  "version": "1.0.0",
+  "description": "PCB 生产文件等价性核验 Pi 扩展适配壳（能力清单派生自 capabilities.json）",
+  "type": "module",
+  "main": "./src/index.ts",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.0.2",
+    "typebox": "^1.3.7"
+  }
+}
