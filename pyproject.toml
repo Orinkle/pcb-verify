@@ -52,6 +52,5 @@ exclude = [
     "schemas/alignment-report.schema.json",
     "schemas/finding.schema.json",
     "schemas/run-manifest.schema.json",
-    "schemas/truth-layers.schema.json",
     "schemas/verdict.schema.json",
 ]
