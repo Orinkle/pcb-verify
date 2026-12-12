@@ -1,0 +1,157 @@
+{
+  "schema": "pcb-verify-capabilities/1",
+  "version": "1.0.0",
+  "description": "pcb-verify 的单一能力清单。MCP server、Pi 扩展、DSH 插件三个适配壳都必须从本文件派生工具名、参数与返回结构，不得各自另写一套。",
+  "engine": {
+    "cli": "pcb-verify-api",
+    "fallback_argv": ["python3", "-m", "cli.api"],
+    "bin_env": "PCB_VERIFY_BIN",
+    "transfer": "stdin-json-v1",
+    "transfer_doc": "适配器把参数对象序列化为 JSON 写到子进程 stdin，引擎把结果 JSON 写到 stdout。stdout 必须是单个 JSON 文档；人类可读日志走 stderr。",
+    "exit_codes": {
+      "0": "工具执行成功（结论本身可能是否定的，例如 verdict=not_equivalent）",
+      "2": "工具执行失败，stdout 返回 {error: {code, message}}"
+    }
+  },
+  "tools": [
+    {
+      "name": "pcb_verify_analyze",
+      "label": "PCB 生产包核验",
+      "summary": "对一个生产包目录跑 L0 等价性判定，返回 L0 结论、四维度（anchor/net/geometry/engineering）分区状态与 finding 列表。",
+      "cli": { "subcommand": ["analyze"] },
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["package_dir"],
+        "properties": {
+          "package_dir": {
+            "type": "string",
+            "description": "生产包目录，内含 Gerber 与钻孔文件。相对路径按引擎当前工作目录解析。"
+          },
+          "truth_netlist": {
+            "type": "string",
+            "description": "可选。Protel2 网表文件（.net），作为 L0 对照真值。"
+          },
+          "pad_truth": {
+            "type": "string",
+            "description": "可选。焊盘级真值 JSON。"
+          },
+          "project_dir": {
+            "type": "string",
+            "description": "可选。.eprj3 工程目录或该目录内的工程文件路径，用于四维度中的 engineering 维度对照。"
+          },
+          "out_dir": {
+            "type": "string",
+            "description": "可选。产物落盘目录；不填时引擎在临时目录内产出并随结果返回路径。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["observe", "enforce"],
+            "default": "observe",
+            "description": "策略模式覆盖。observe 只报不改判，enforce 按策略下限升级严重度。"
+          },
+          "policy": {
+            "type": "string",
+            "description": "可选。显式指定策略文件路径，覆盖仓库默认 policy/verify-policy.yml。"
+          },
+          "timeout_s": {
+            "type": "integer",
+            "default": 120,
+            "minimum": 1,
+            "description": "适配器侧子进程超时（秒）。"
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "verdict": { "type": "string", "description": "L0 结论：equivalent / not_equivalent / blocked_by_truth / unsupported 等，取 kernel 原值。" },
+          "input_mode": { "type": "string", "description": "A 或 B，表示是否具备工程真值。" },
+          "checks": { "type": "array", "description": "verdict.json 里的 6 条固定检查原样透传（pad_count / multi_pin_net_count / net_size_distribution / net_name_unique_mapping / pad_net_assignment / pad_truth_coverage）。" },
+          "dimensions": {
+            "type": "object",
+            "description": "四维度分区状态，来自 kernel.runner：anchor / net / geometry / engineering。每项含 state 与说明。缺少真值时对应维度为 blocked 而非通过。"
+          },
+          "findings_summary": {
+            "type": "object",
+            "properties": {
+              "total": { "type": "integer" },
+              "by_severity": { "type": "object" },
+              "by_code": { "type": "object" }
+            }
+          },
+          "findings": { "type": "array", "description": "finding 对象列表，结构同 l0/findings.json（finding_id / code / severity / detector / layer / evidence）。" },
+          "blockers": { "type": "integer" },
+          "unsupported": { "type": "array" },
+          "exit_code": { "type": "integer", "description": "L0 判定器自身退出码，非适配器退出码。" },
+          "artifacts_dir": { "type": "string", "description": "产物目录的绝对路径。" },
+          "command": { "type": "array", "items": { "type": "string" }, "description": "实际执行的 argv，便于复现。" }
+        }
+      }
+    },
+    {
+      "name": "pcb_verify_explain",
+      "label": "finding 人话解释",
+      "summary": "把一条或多条 finding 翻译成人类可读的归因说明，包含严重度定级依据与证据摘录。",
+      "cli": { "subcommand": ["explain"] },
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["findings"],
+        "properties": {
+          "findings": {
+            "type": "array",
+            "minItems": 1,
+            "description": "finding 对象数组。可直接传 analyze 返回的 findings，也可传 l0/findings.json 的内容。单条解释请传单元素数组。",
+            "items": { "type": "object" }
+          },
+          "policy": {
+            "type": "string",
+            "description": "可选。显式指定策略文件路径，用于严重度下限判定。"
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "explanations": {
+            "type": "array",
+            "description": "逐条解释，结构同 l1.json：finding_id / code / severity / rationale / attribution / llm。"
+          },
+          "mode": { "type": "string", "description": "解释来源，rules 表示离线规则解释。" },
+          "count": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "name": "pcb_verify_doctor",
+      "label": "环境自检",
+      "summary": "返回引擎可用性自检：Python 版本、依赖情况、fixture 在场与否、策略文件与 git 版本。",
+      "cli": { "subcommand": ["doctor"] },
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "package_dir": {
+            "type": "string",
+            "description": "可选。给出后额外检查该目录是否像一个生产包（含 Gerber/钻孔）。"
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "description": "整体是否可干活。" },
+          "python": { "type": "object", "description": "version / executable / 是否满足 >= 3.10。" },
+          "deps": { "type": "object", "description": "引擎是否 stdlib-only，以及缺失项列表。" },
+          "fixtures": { "type": "object", "description": "blink / mutants / real / official 各目录是否在场。" },
+          "policy": { "type": "object", "description": "策略文件路径与 sha256。" },
+          "engine": { "type": "object", "description": "仓库根、git commit、工具版本。" },
+          "package": { "type": "object", "description": "仅在传入 package_dir 时出现：是否存在 Gerber 与钻孔文件。" },
+          "checks": { "type": "array", "description": "逐项自检结果，含 name / status / detail。" }
+        }
+      }
+    }
+  ]
+}

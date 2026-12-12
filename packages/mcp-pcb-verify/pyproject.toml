@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcb-verify-mcp"
+version = "0.1.0"
+description = "pcb-verify 的 MCP stdio 适配层"
+requires-python = ">=3.10"
+# 不依赖 mcp SDK；JSON-RPC 2.0 手写，零第三方运行时依赖。
+dependencies = []
+
+[project.scripts]
+pcb-verify-mcp = "pcb_verify_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+namespaces = true
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+pcb_verify_mcp = ["capabilities.json"]
