@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Orinkle/pcb-verify/schemas/truth-layers.schema.json",
+  "title": "TruthLayersCell",
+  "description": "B2-01 真值分层契约：锚点 / 网络归属 / 几何连通 / 工程对照四维各定唯一裁判源。状态取值域为封闭枚举；本契约不含任何综合打分类字段。状态口径：aligned 双源一致采信；mismatch 裁判源冲突；unknown 单源缺对象或不可推导，禁止邻接补判；blocked_by_truth 所有裁判源缺失或工程源不在场；reconstructed 仅几何连通维度的重建值标记，不进真值锚点集合。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "dimension",
+    "object_ref",
+    "state",
+    "source",
+    "evidence",
+    "reconstructed",
+    "in_truth_anchor_set"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0",
+      "description": "契约版本。破坏性变更必须递增主版本号。"
+    },
+    "dimension": {
+      "type": "string",
+      "enum": [
+        "anchor",
+        "net_ownership",
+        "geometry_connectivity",
+        "engineering_reference"
+      ],
+      "description": "判定维度。anchor 裁判源为清洗后飞针表；net_ownership 裁判源为 pcb_netlist.txt 与 netlist.net；geometry_connectivity 裁判源为 Gerber/DRL 并查集；engineering_reference 裁判源为 .eprj3。"
+    },
+    "object_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_./:-]+$",
+      "description": "被判定对象标识，如焊盘位号 J1.1、过孔或覆铜区域标识。"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "aligned",
+        "mismatch",
+        "unknown",
+        "blocked_by_truth",
+        "reconstructed"
+      ],
+      "description": "单格真值状态。mismatch 与 blocked_by_truth 不得出现在同一格；unknown 不得被任何规则升级为 mismatch；reconstructed 仅允许用于 geometry_connectivity。"
+    },
+    "source": {
+      "type": "object",
+      "required": ["name", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "flying_probe_cleaned",
+            "pcb_netlist_txt",
+            "netlist_net",
+            "gerber_drl_unionfind",
+            "eprj3"
+          ],
+          "description": "本格裁判源。飞针网名不得作为 net_ownership 的裁判源覆盖双源结论。"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["adjudicator", "reconstructed", "engineering_reference"],
+          "description": "裁判源角色：adjudicator 锚点/网络归属裁判；reconstructed 几何重建值；engineering_reference 工程对照侧。"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["source_files", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "source_files": {
+          "type": "array",
+          "minItems": 0,
+          "items": { "type": "string" },
+          "description": "证据所在生产文件，相对生产包根目录。"
+        },
+        "situation": {
+          "type": "string",
+          "enum": ["single", "agreement", "conflict"],
+          "description": "观测情形：单源有 / 双源一致 / 双源冲突。"
+        },
+        "note": {
+          "type": "string",
+          "description": "判定依据留痕；unknown / blocked_by_truth 必须写明缺什么、为什么不可用。"
+        },
+        "ignored_non_adjudicator_sources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "登记但未被采信的非裁判源；这些源不得反向覆盖裁判结论。"
+        }
+      }
+    },
+    "reconstructed": {
+      "type": "boolean",
+      "description": "是否为几何重建值。仅 geometry_connectivity 维度可为 true。"
+    },
+    "in_truth_anchor_set": {
+      "type": "boolean",
+      "description": "是否进入真值锚点集合。几何重建值一律 false；仅 anchor 维度 aligned 格可为 true。"
+    }
+  }
+}
