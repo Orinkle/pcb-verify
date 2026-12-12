@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcb-verify"
+version = "0.1.0"
+description = "PCB 生产包核验引擎（L0 等价性判定 + 四维度分区报告）"
+requires-python = ">=3.10"
+# 引擎纯标准库，零第三方运行时依赖。
+dependencies = []
+
+[project.scripts]
+pcb-verify = "cli.pcb_verify:main"
+pcb-verify-api = "cli.api:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+# tools/ 是 PEP 420 namespace package（无 __init__.py），必须开启 namespaces，
+# 否则 tools.jlc.* 装不进 wheel。
+namespaces = true
+include = [
+    "agents*",
+    "cli*",
+    "design_review*",
+    "eval*",
+    "kernel*",
+    "providers*",
+    "skills*",
+    "tools*",
+]
+exclude = [
+    "*.tests*",
+    "calibration*",
+    "cases*",
+    "data*",
+    "docs*",
+    "experiments*",
+    "fixtures*",
+    "knowledge*",
+    "out*",
+    "packages*",
+    "profiles*",
+    "runs*",
+    "tests*",
+]
+
+# 运行时随包分发的非 Python 资源（策略文件 / schema）。
+[tool.setuptools.data-files]
+"policy" = ["policy/verify-policy.yml"]
+"schemas" = [
+    "schemas/alignment-report.schema.json",
+    "schemas/finding.schema.json",
+    "schemas/run-manifest.schema.json",
+    "schemas/truth-layers.schema.json",
+    "schemas/verdict.schema.json",
+]
