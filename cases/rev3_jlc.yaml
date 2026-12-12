@@ -1,0 +1,18 @@
+# rev3_jlc：B2-07 rev3 四层板（294 元件 / 719 焊盘 / 717 飞针锚点）垂直切片。
+# 走 kernel.runner 四维度分区（anchor / net / geometry / engineering），
+# 不调用 lceda-pro，零会话依赖；无 .eprj3 工程，export=false。
+#
+# 首跑钉死基线（2026-12-12，HEAD 4794ef5，未改判据）：
+#   report_status=blocked_by_truth；pipeline_status=blocked_by_truth
+#   五态分区计数: aligned=2 partial=1 blocked=0 blocked_by_truth=1 mismatch=0
+#   维度状态: anchor=aligned net=partial geometry=aligned engineering=blocked_by_truth
+#   真值覆盖: 8/719=0.011127（insufficient，PAD_TRUTH_COVERAGE 属预期而非缺陷）
+#   net 维度 unknown 条目=24（UNASSIGNED_PIN）；单次运行 < 30s（实测约 2.2s）
+id: rev3_jlc
+export: false
+package: fixtures/official/rev3-4layer-out
+truth: fixtures/official/rev3-4layer-out/netlist.net
+pad_truth: fixtures/official/rev3-4layer-out/pad-truth.json
+expect_status: blocked_by_truth
+expect_codes: []
+allowed_extra: [PAD_TRUTH_COVERAGE]

@@ -56,6 +56,9 @@ VALIDATE_TIMEOUT = 120
 
 STEP_ORDER = ("project", "export", "l0", "explain", "validate", "report")
 
+# B2-07：rev3_jlc 走 kernel.runner 四维度切片分支；其余 case 路径逐字不变。
+RUNNER_CASE_ID = "rev3_jlc"
+
 # pipeline 状态口径（与 kernel verdict 分开记，互不覆盖）。
 STATUS_EQUIVALENT = "equivalent"
 STATUS_DEFECT = "defect"
@@ -632,6 +635,102 @@ def step_report(case: Dict[str, Any], out: Path, result: RunResult,
 # ---------------------------------------------------------------------------
 
 
+def _run_runner_case(case: Dict[str, Any], out_dir: Path) -> RunResult:
+    """B2-07 ``rev3_jlc`` 专用分支：走 ``kernel.runner`` 四维度切片。
+
+    只对 ``id == "rev3_jlc"`` 触发；其它 case 仍走 :func:`run_case` 六步流水线。
+    本分支不调用 ``lceda-pro`` / 导出 CLI，不产生 L1/L2 越权解释；零会话依赖。
+    """
+    from kernel.runner import run as runner_run  # 延迟导入：默认路径不加载 runner
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    result = RunResult(case_id=str(case.get("id") or RUNNER_CASE_ID))
+    started_at = _now()
+    t0 = time.perf_counter()
+
+    package = _expand(case.get("package"))
+    truth = _expand(case.get("truth"))
+    pad_truth = _expand(case.get("pad_truth"))
+    project = _expand(case.get("project"))
+
+    def _resolved(value: Optional[str]) -> Optional[Path]:
+        if value and not _unresolved(value):
+            return Path(_abs(value))
+        return None
+
+    # project：rev3 无 .eprj3 工程，记 skipped。
+    result.steps.append(Step("project", "skipped", "case 未给工程目录（rev3 切片）"))
+    # export：export=false，使用预置生产包，记 skipped。
+    result.steps.append(Step("export", "skipped", "case 未要求导出，使用预置生产包"))
+
+    runner_result = runner_run(
+        _resolved(package), _resolved(truth), _resolved(pad_truth),
+        _resolved(project), out_dir,
+    )
+    report = runner_result["report"]
+    result.status = runner_result["status"]
+    result.l0_verdict = runner_result["report_status"]
+    result.finding_codes = list(runner_result["finding_codes"])
+
+    if runner_result["report_errors"]:
+        result.steps.append(Step(
+            "l0", "failed",
+            f"runner 报告 schema 自检未过：{runner_result['report_errors']}",
+            1, "runner-report.json"))
+    else:
+        dim_summary = ", ".join(
+            f"{dim}={part['state']}" for dim, part in report["dimensions"].items())
+        result.steps.append(Step(
+            "l0", "ok",
+            f"runner 四维度切片完成：{dim_summary}；"
+            f"duration={runner_result['duration_s']}s；codes={result.finding_codes}",
+            0, "runner-report.json"))
+
+    result.steps.append(Step("explain", "skipped", "runner 切片不出 L1/L2 解释"))
+    result.steps.append(Step("validate", "skipped", "无 L1/L2 可校验"))
+    result.steps.append(Step(
+        "report", "ok", "runner-report.json（四维度分区 / 无综合总分）",
+        0, "runner-report.json"))
+
+    lines = [f"# pcb-verify runner 切片报告：{result.case_id}", "",
+             f"- 生成时间：{_now()}",
+             f"- 流水线状态：**{result.status}**",
+             "- 分区状态：" + ", ".join(
+                 f"{dim}={part['state']}"
+                 for dim, part in report["dimensions"].items()),
+             "",
+             "## 四维度分区",
+             "| 维度 | 状态 | 原因码 |",
+             "|---|---|---|"]
+    for dim, part in report["dimensions"].items():
+        lines.append(f"| {dim} | {part['state']} | {part['reason_counts']} |")
+    lines.append("")
+    (out_dir / "report.md").write_text("\n".join(lines) + "\n",
+                                       encoding="utf-8", newline="\n")
+
+    manifest = {
+        "schema": "pipeline-run/1",
+        "case": case,
+        "started_at": started_at,
+        "finished_at": _now(),
+        "duration_s": round(time.perf_counter() - t0, 3),
+        "status": result.status,
+        "l0_verdict": result.l0_verdict,
+        "l0_exit_code": 0 if not runner_result["report_errors"] else 1,
+        "explainer": {"mode": "rules", "provider": "n/a", "model": "n/a",
+                      "findings": 0},
+        "steps": [asdict(s) for s in result.steps],
+        "outputs": {
+            name: _sha256(out_dir / name)
+            for name in ("runner-report.json", "report.md")
+            if (out_dir / name).is_file()
+        },
+        "python": "%d.%d.%d" % sys.version_info[:3],
+    }
+    _write_json(out_dir / "run.json", manifest)
+    return result
+
+
 def run_case(case: Dict[str, Any], out_dir: Path, *,
              explain_mode: str = "rules",
              provider_name: str = "deepseek",
@@ -644,6 +743,10 @@ def run_case(case: Dict[str, Any], out_dir: Path, *,
     result = RunResult(case_id=str(case.get("id") or "adhoc"))
     started_at = _now()
     t0 = time.perf_counter()
+
+    # B2-07：rev3_jlc 早返回走 kernel.runner 四维度切片；其余 case 路径逐字不变。
+    if str(case.get("id")) == RUNNER_CASE_ID:
+        return _run_runner_case(case, out_dir)
 
     project = step_project(case, out_dir, result)
     source = step_export(case, project, out_dir, result)

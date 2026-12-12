@@ -61,7 +61,7 @@ class TestGateStatus(unittest.TestCase):
 class TestCaseFiles(unittest.TestCase):
     def test_three_cases_load(self) -> None:
         ids = sorted(p.stem for p in CASES.glob("*.yaml"))
-        self.assertEqual(ids, ["294_blocked_by_truth", "M3_missing_via", "baseline", "real-kicad"])
+        self.assertEqual(ids, ["294_blocked_by_truth", "M3_missing_via", "baseline", "real-kicad", "rev3_jlc"])
 
     def test_expectations(self) -> None:
         expected = {
