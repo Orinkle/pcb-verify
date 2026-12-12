@@ -1,0 +1,13 @@
+{
+  "name": "dsh-pcb-verify",
+  "version": "1.0.0",
+  "description": "PCB 生产文件等价性核验 DeepSeek Harness 适配壳（能力清单派生自 capabilities.json）",
+  "type": "module",
+  "main": "./src/index.ts",
+  "dsh": {
+    "bundle": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": "*"
+  }
+}
