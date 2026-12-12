@@ -52,6 +52,12 @@ def _pinned_dim_states() -> dict:
     return dict(zip(("anchor", "net", "geometry", "engineering"), m.groups()))
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
 class TestMapping(unittest.TestCase):
     """五态 -> 流水线六值单射；``exported`` 不出自维度状态。"""
 
@@ -73,6 +79,7 @@ class TestMapping(unittest.TestCase):
         self.assertIn("exported", runner.PIPELINE_STATES)
 
 
+@requires_official
 class TestRev3Report(unittest.TestCase):
     """对 rev3 生产包实跑切片，逐项断言首跑钉死基线。"""
 
@@ -174,6 +181,7 @@ class TestNoSessionDependency(unittest.TestCase):
         self.assertNotIn("tools.jlc.cli", sys.modules)
 
 
+@requires_official
 class TestPipelineBranch(unittest.TestCase):
     """rev3_jlc 在 pipeline 早返回分支：步骤序 / export skipped / run.json 非空。"""
 

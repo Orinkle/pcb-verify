@@ -53,6 +53,13 @@ def _set_pin(data, ref, pad, net):
             comp["pinInfoMap"][pad]["net"] = net
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class TestBaselineArbitration(unittest.TestCase):
     def setUp(self):
         self.a, self.b = _load_real()
@@ -94,6 +101,7 @@ class TestBaselineArbitration(unittest.TestCase):
             self.assertNotIn((pin["ref"], pin["pad"]), member_keys)
 
 
+@requires_official
 class TestConflictCopy(unittest.TestCase):
     def test_mismatch_names_pin_not_counted_in_sd(self):
         _, b = _load_real()
@@ -135,6 +143,7 @@ class TestMultiNet(unittest.TestCase):
         self.assertEqual(m["denominator"], 1)
 
 
+@requires_official
 class TestFlyingprobeNotOverride(unittest.TestCase):
     def test_flyingprobe_conflict_does_not_override(self):
         a, b = _load_real()
@@ -149,6 +158,7 @@ class TestFlyingprobeNotOverride(unittest.TestCase):
         self.assertEqual(rep["member"]["mismatches"], [])
 
 
+@requires_official
 class TestDenominatorGuard(unittest.TestCase):
     def test_denominator_is_union_not_pin_total(self):
         a, b = _load_real()
@@ -163,6 +173,7 @@ class TestDenominatorGuard(unittest.TestCase):
         self.assertEqual(m["sd_ratio_text"], expected)
 
 
+@requires_official
 class TestMissingSourceFallback(unittest.TestCase):
     def test_missing_pcb_falls_back_single_source(self):
         _, b = _load_real()

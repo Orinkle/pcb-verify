@@ -32,6 +32,13 @@ def _load():
     return ts.load_kicad(), ts.load_official()
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class TestKicadCounts(unittest.TestCase):
     def setUp(self):
         self.k, self.j = _load()
@@ -55,6 +62,7 @@ class TestKicadCounts(unittest.TestCase):
         )
 
 
+@requires_official
 class TestOfficialCounts(unittest.TestCase):
     def setUp(self):
         self.k, self.j = _load()
@@ -96,6 +104,7 @@ class TestOfficialCounts(unittest.TestCase):
             ts.guard_denominator("NO_SUCH_KIND", 1)
 
 
+@requires_official
 class TestAttributionDistribution(unittest.TestCase):
     def setUp(self):
         self.rep = ts.build_report()
@@ -164,6 +173,7 @@ class TestConclusionSentence(unittest.TestCase):
         self.assertIn(ts.CONCLUSION, text)
 
 
+@requires_official
 class TestBlockingUnattributed(unittest.TestCase):
     def test_unattributed_fact_blocks(self):
         facts = [{

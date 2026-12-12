@@ -75,6 +75,13 @@ def _anchor_dump(anchors) -> str:
     ).hexdigest()
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class Rev3BaselineTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -172,6 +179,7 @@ class Rev3BaselineTest(unittest.TestCase):
         self.assertEqual(self.before, after)
 
 
+@requires_official
 class MissingSourceTest(unittest.TestCase):
     def test_missing_drl_blocked_by_truth(self):
         with tempfile.TemporaryDirectory() as td:
@@ -204,6 +212,7 @@ class MissingSourceTest(unittest.TestCase):
         self.assertEqual(rep["state"], "blocked_by_truth")
 
 
+@requires_official
 class CorruptedContentTest(unittest.TestCase):
     def test_unknown_unit_raises(self):
         with tempfile.TemporaryDirectory() as td:

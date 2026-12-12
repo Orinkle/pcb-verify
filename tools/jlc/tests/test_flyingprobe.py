@@ -45,6 +45,13 @@ def _load_tmp(mutator):
         Path(tmp).unlink()
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class Rev3ReportTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -115,6 +122,7 @@ class BlinkCoordinateTest(unittest.TestCase):
         self.assertLessEqual(round(max_residual, 4), 0.04)
 
 
+@requires_official
 class GuardTest(unittest.TestCase):
     def test_unit_mm_must_raise_no_silent_conversion(self):
         def mutator(data):

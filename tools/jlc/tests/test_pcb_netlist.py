@@ -37,6 +37,13 @@ def _load_tmp(mutator):
         Path(tmp).unlink(missing_ok=True)
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class TestPcbNetlistFixture(unittest.TestCase):
     def test_counts_nailed(self):
         rep = pcb_netlist.load(PCB)
@@ -105,6 +112,7 @@ class TestNormalization(unittest.TestCase):
         self.assertEqual((rep["unused"][0]["ref"], rep["unused"][0]["pad"]), ("U1", "9"))
 
 
+@requires_official
 class TestGuard(unittest.TestCase):
     def test_missing_components_raises(self):
         with self.assertRaises(pcb_netlist.PcbNetlistFormatError):

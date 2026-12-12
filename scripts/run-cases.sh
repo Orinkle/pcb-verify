@@ -27,6 +27,24 @@ for case_file in cases/*.yaml; do
   log="${out_dir}.log"
   mkdir -p "$out_dir"
 
+  # case 的生产包不在场（例如 fixtures/official 属私有数据、未入库）→ 记 SKIP，不判 FAIL。
+  # 本地该目录存在时这段不触发，口径与原来逐字一致。
+  if ! python3 - "$case_file" <<'PY'
+import os, re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r"^package:\s*(\S+)", text, re.M)
+if not m:
+    sys.exit(0)
+val = re.sub(r"\$\{(\w+)\}", lambda g: os.environ.get(g.group(1), ""), m.group(1))
+sys.exit(0 if os.path.exists(val) else 1)
+PY
+  then
+    echo "SKIP: case 的生产包不在场（$case_file）" >"$log"
+    rows+=("${case_id}|-|SKIP")
+    skipped=$((skipped + 1))
+    continue
+  fi
+
   python3 -m cli.pcb_verify run --case "$case_file" --out "$out_dir" >"$log" 2>&1
   rc=$?
 

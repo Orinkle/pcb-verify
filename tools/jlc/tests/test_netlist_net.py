@@ -22,6 +22,13 @@ FIX = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
 NET = FIX / "netlist.net"
 
 
+_OFFICIAL_FIXTURE = REPO_ROOT / "fixtures" / "official" / "rev3-4layer-out"
+requires_official = unittest.skipUnless(
+    _OFFICIAL_FIXTURE.exists(),
+    "fixtures/official 不入库（私有生产数据），本用例需要 rev3-4layer-out；"
+    "把该目录放回 fixtures/official/ 后重跑",
+)
+@requires_official
 class TestNetlistNetFixture(unittest.TestCase):
     def test_counts_nailed(self):
         rep = netlist_net.load(NET)
